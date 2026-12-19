@@ -7,6 +7,8 @@
     var U = window.KaraokeUtil;
     var SONGS = (window.KARAOKE_MUSICAS || []).slice();
     var ROUNDS = 10;
+    var NIGHT_MS = 12 * 60 * 60 * 1000;   // "mesma noite": não repete por 12 horas
+    var played = {};
     var REVEAL_SECONDS = 9;
 
     var VARIANTS = {
@@ -42,7 +44,41 @@
         hummerOrder = [];
         TV().ref().update({ mode: V.id, quiz: null });
         Modes().renderGameScores();
-        next();
+        var variant = V;
+        var go = function () { if (V === variant && phase === 'idle') { deck = freshDeck(); next(); } };
+        // A sala lembra as músicas que já tocaram hoje para não repetir.
+        var guard = setTimeout(go, 3000);
+        TV().ref().child('played').once('value').then(function (snap) {
+            played = snap.val() || {};
+            clearTimeout(guard);
+            go();
+        }).catch(function () { clearTimeout(guard); go(); });
+    }
+
+    function songKey(song) {
+        return (song.t + '~' + song.a).replace(/[.#$[\]\/]/g, '').slice(0, 140);
+    }
+
+    function wasPlayed(song) {
+        var at = Number(played[songKey(song)]) || 0;
+        return at && Date.now() - at < NIGHT_MS;
+    }
+
+    function freshDeck() {
+        var left = SONGS.filter(function (s) { return !wasPlayed(s); });
+        if (left.length < ROUNDS) {
+            // Tocou quase tudo: começa a lista de novo.
+            played = {};
+            TV().ref().child('played').remove();
+            left = SONGS.slice();
+        }
+        return shuffle(left);
+    }
+
+    function markPlayed(song) {
+        var key = songKey(song);
+        played[key] = Date.now();
+        TV().ref().child('played/' + key).set(played[key]);
     }
 
     function stop() {
@@ -79,8 +115,10 @@
     }
 
     function pickSong() {
+        while (deck.length && wasPlayed(deck[0])) deck.shift();
+        if (!deck.length) deck = freshDeck();
         var song = deck.shift();
-        if (!song) { deck = shuffle(SONGS.slice()); song = deck.shift(); }
+        markPlayed(song);
         return song;
     }
 
