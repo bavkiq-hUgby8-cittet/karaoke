@@ -18,21 +18,22 @@ td, th { border-bottom: 1px solid #3a2a66; padding: 4px 6px; text-align: left; v
 <div id="sum">Conferindo...</div>
 <pre id="bad"></pre>
 <table><thead><tr><th>#</th><th>Música</th><th>Toca</th><th>Faixa do Deezer</th></tr></thead><tbody id="rows"></tbody></table>
-<script src="js/util.js?v=20261219j"></script>
-<script src="js/musicas.js?v=20261219j"></script>
+<script src="js/util.js?v=20261219k"></script>
+<script src="js/musicas.js?v=20261219k"></script>
 <script>window.KaraokeModes = { register: function () {} };</script>
-<script src="js/quiz-tv.js?v=20261219j"></script>
+<script src="js/quiz-tv.js?v=20261219k"></script>
 <script>
 (function () {
     var songs = window.KARAOKE_MUSICAS;
     var rows = document.getElementById('rows');
     var counts = { inst: 0, orig: 0, none: 0 };
     var bad = [];
+    var res = [];
     var i = 0;
     function one() {
         if (i >= songs.length) {
             document.getElementById('sum').textContent = 'Pronto: ' + songs.length + ' músicas. Sem voz: ' + counts.inst + ' · Original: ' + counts.orig + ' · Sem faixa que bata: ' + counts.none;
-            document.getElementById('bad').textContent = 'NAO_BATEM=' + JSON.stringify(bad);
+            document.getElementById('bad').textContent = 'NAO_BATEM=' + JSON.stringify(bad) + '\nIDS=' + res.join(',');
             return;
         }
         var s = songs[i], n = i + 1;
@@ -41,13 +42,14 @@ td, th { border-bottom: 1px solid #3a2a66; padding: 4px 6px; text-align: left; v
             var kind = !r ? 'none' : (r.instrumental ? 'inst' : 'orig');
             counts[kind]++;
             if (kind === 'none') bad.push(s.t + ' | ' + s.a);
+            res.push((n - 1) + ':' + (r && r.origId || '') + ':' + (r && r.instId || ''));
             var tr = document.createElement('tr');
             tr.innerHTML = '<td>' + n + '</td><td></td><td class="' + kind + '">' + (kind === 'inst' ? 'sem voz' : kind === 'orig' ? 'original' : 'NADA') + '</td><td></td>';
             tr.children[1].textContent = s.t + ' — ' + s.a;
             tr.children[3].textContent = r ? (r.trackTitle + ' · ' + r.trackArtist + ' · ' + r.album) : '';
             rows.appendChild(tr);
             document.getElementById('sum').textContent = 'Conferindo ' + n + ' de ' + songs.length + '... sem voz ' + counts.inst + ' · original ' + counts.orig + ' · nada ' + counts.none;
-            setTimeout(one, 900);
+            setTimeout(one, 700);
         });
     }
     one();

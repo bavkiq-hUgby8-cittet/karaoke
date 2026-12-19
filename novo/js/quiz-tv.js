@@ -486,6 +486,8 @@
             return {
                 preview: pick.preview,
                 instrumental: !!inst,
+                origId: orig ? orig.id : null,
+                instId: inst ? inst.id : null,
                 trackTitle: pick.title || '',
                 trackArtist: (pick.artist && pick.artist.name) || '',
                 album: (pick.album && pick.album.title) || '',
