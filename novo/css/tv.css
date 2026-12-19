@@ -798,3 +798,7 @@ body.alt-mode .screen-col { grid-template-rows: minmax(0, 1fr); }
     .d-name { font-size: 1rem; }
     .mode-head h2 { font-size: 1.8rem; }
 }
+
+/* Menu: botão fechar não estica e a lista rola em telas baixas */
+.mode-menu { overflow-y: auto; }
+.mode-head .ctrl-btn { flex: none !important; width: auto !important; min-width: 3rem; }
