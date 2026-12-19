@@ -1,0 +1,88 @@
+/* Karaokê dos Veloso — celular, visual novo (vem por cima do player.css) */
+:root {
+    --night: #0b0420;
+    --violet: #7c3aed;
+    --magenta: #ff2e88;
+    --gold: #ffc83d;
+    --orange2: #ff8a00;
+    --cyan: #22e4ff;
+    --mint: #2df5b0;
+    --display: 'Lilita One', 'Outfit', system-ui, sans-serif;
+}
+body {
+    font-family: 'Outfit', 'Segoe UI', system-ui, sans-serif;
+    background:
+        radial-gradient(90% 40% at 50% 0%, rgba(124, 58, 237, 0.55), transparent 70%),
+        radial-gradient(80% 40% at 50% 100%, rgba(255, 46, 136, 0.28), transparent 70%),
+        var(--night);
+    background-attachment: fixed;
+}
+.header {
+    background: none;
+    padding: 10px 6px 6px;
+    display: flex; flex-direction: column; align-items: center; gap: 4px;
+}
+.header .brand { display: flex; align-items: center; gap: 10px; }
+.header .brand img { width: 46px; height: 46px; filter: drop-shadow(0 4px 12px rgba(255, 46, 136, 0.5)); }
+.header h1 {
+    font-family: var(--display); font-weight: 400; font-size: 1.7em; letter-spacing: 0.02em;
+    color: #fff; -webkit-text-fill-color: #fff; background: none;
+    text-shadow: 0 3px 0 #5b1aa8, 0 6px 16px rgba(255, 46, 136, 0.45);
+}
+.header h1 span {
+    background: linear-gradient(180deg, #fff3c4, var(--gold) 55%, var(--orange2));
+    -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
+    text-shadow: none; filter: drop-shadow(0 3px 0 #7a2b00);
+}
+.card {
+    background: rgba(22, 7, 51, 0.7);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 18px;
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+}
+.card h2 { font-family: var(--display); font-weight: 400; font-size: 1.2em; letter-spacing: 0.02em; }
+.login-card h2 { font-size: 1.5em; }
+.photo-preview { width: 120px; height: 120px; border: 3px solid var(--gold); box-shadow: 0 0 24px rgba(255, 200, 61, 0.45); background: linear-gradient(135deg, var(--violet), var(--magenta)); }
+.primary-btn, .btn-join {
+    font-family: var(--display); font-weight: 400; font-size: 1.35em; letter-spacing: 0.02em;
+    color: #2a0a00 !important;
+    background: linear-gradient(180deg, #fff1b8, var(--gold) 45%, var(--orange2)) !important;
+    box-shadow: 0 4px 0 #9a4a00, 0 10px 24px rgba(255, 138, 0, 0.35);
+    border-radius: 999px !important;
+}
+.primary-btn:active, .btn-join:active { transform: translateY(3px); box-shadow: 0 1px 0 #9a4a00; }
+.photo-btn { border-radius: 999px; background: rgba(255, 255, 255, 0.14); }
+.input-field, .search-box input, .paste-box input { border-radius: 14px; background: rgba(0, 0, 0, 0.3); border-color: rgba(255, 255, 255, 0.16); }
+.input-field:focus, .search-box input:focus, .paste-box input:focus { border-color: var(--gold); }
+.user-bar { background: rgba(22, 7, 51, 0.7) !important; border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 999px !important; }
+.user-avatar { box-shadow: 0 0 0 2px var(--gold); }
+.current-singer { background: linear-gradient(110deg, var(--violet), var(--magenta)); border-radius: 16px; box-shadow: 0 10px 26px rgba(255, 46, 136, 0.3); }
+.current-singer .name { font-family: var(--display); font-weight: 400; font-size: 1.7em; }
+.my-turn-card { background: linear-gradient(160deg, var(--violet), var(--magenta)) !important; border-radius: 20px !important; box-shadow: 0 0 0 3px var(--gold), 0 0 40px rgba(255, 200, 61, 0.45); }
+.my-turn-card h2 { font-family: var(--display); font-weight: 400; font-size: 2em; }
+.applause-section { background: radial-gradient(circle at 50% 40%, rgba(255, 200, 61, 0.22), rgba(22, 7, 51, 0.7)); border: 1px solid rgba(255, 200, 61, 0.55); border-radius: 20px; }
+.applause-btn {
+    width: 140px; height: 140px; font-size: 62px;
+    background: linear-gradient(180deg, #fff1b8, var(--gold) 45%, var(--orange2));
+    box-shadow: 0 6px 0 #9a4a00, 0 14px 34px rgba(255, 138, 0, 0.45);
+    transition: transform 0.08s;
+}
+.applause-btn:active { transform: translateY(5px) scale(0.96); box-shadow: 0 1px 0 #9a4a00; }
+.applause-count span { color: var(--gold); }
+.emoji-btn { background: rgba(255, 255, 255, 0.08); border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 16px; }
+.phrase-btn { background: linear-gradient(135deg, rgba(124, 58, 237, 0.55), rgba(255, 46, 136, 0.55)); border-radius: 999px; font-weight: 700; }
+.photo-capture-btn { background: linear-gradient(135deg, #2b7cff, var(--violet)); border-radius: 999px; }
+.action-btn { border-radius: 999px; }
+.btn-leave { background: rgba(255, 77, 109, 0.18) !important; border: 1px solid rgba(255, 77, 109, 0.5) !important; }
+.btn-secondary { background: rgba(255, 255, 255, 0.08) !important; }
+.voting-card { background: linear-gradient(160deg, rgba(124, 58, 237, 0.9), rgba(255, 46, 136, 0.85)) !important; border: 2px solid var(--gold) !important; }
+.voting-card .vote-alert, .voting-card .singer-name { font-family: var(--display); font-weight: 400; }
+.vote-timer-big { font-family: var(--display); font-weight: 400; }
+.vote-star { font-size: 42px; }
+.vote-btn { border-radius: 999px; font-family: var(--display); font-weight: 400; font-size: 1.25em; }
+.queue-item { border-radius: 12px; }
+.queue-item.me { box-shadow: inset 0 0 0 2px var(--gold); }
+.score-item .pts { color: var(--gold); }
+.result-item { border-radius: 14px; }
+.share-score-value, .share-name { font-family: var(--display); font-weight: 400; }

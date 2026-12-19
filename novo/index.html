@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="theme-color" content="#0b0420">
+    <meta name="description" content="Tela da TV do Karaokê dos Veloso. A plateia entra pelo celular.">
+    <title>Karaokê dos Veloso — TV</title>
+    <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Outfit:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="css/tv.css">
+</head>
+<body>
+    <!-- Fundo de palco: luzes, brilho e partículas (desenhado aqui mesmo, sem imagem externa) -->
+    <div class="stage-bg" aria-hidden="true">
+        <div class="beam b1"></div><div class="beam b2"></div><div class="beam b3"></div><div class="beam b4"></div>
+        <div class="floor-glow"></div>
+        <div class="bokeh"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+    </div>
+
+    <div class="splash" id="tutorial" role="dialog" aria-modal="true" aria-labelledby="tutorialTitle">
+        <div class="splash-inner">
+            <img class="splash-logo" src="assets/logo.svg" alt="" width="200" height="200">
+            <h1 id="tutorialTitle" class="brand-title">Karaokê <span>dos Veloso</span></h1>
+            <p class="splash-sub">Solta a voz, família!</p>
+            <ol class="splash-steps">
+                <li><span class="step-ic" aria-hidden="true">🔊</span><b>Som na caixa</b><small>O microfone vai na caixa. O vídeo sai pela TV.</small></li>
+                <li><span class="step-ic" aria-hidden="true">📱</span><b>QR no celular</b><small>Cada um entra e pede a sua música.</small></li>
+                <li><span class="step-ic" aria-hidden="true">👏</span><b>Plateia anima</b><small>Aplausos, emojis e fotos vão para o telão.</small></li>
+                <li><span class="step-ic" aria-hidden="true">⭐</span><b>Nota no fim</b><small>Aplausos e estrelas viram pontos.</small></li>
+            </ol>
+            <div class="splash-actions">
+                <button class="btn-big" id="startBtn" type="button">Abrir o palco</button>
+                <label class="splash-fs"><input type="checkbox" id="startFs" checked> Abrir em tela cheia</label>
+            </div>
+        </div>
+    </div>
+
+    <p class="boot-error" id="bootError" hidden>Não foi possível carregar o Firebase. Confira a internet e atualize a página.</p>
+
+    <div class="app" id="app">
+        <header class="topbar">
+            <div class="brand">
+                <img src="assets/logo.svg" alt="" class="brand-logo" width="48" height="48">
+                <h1 class="brand-title">Karaokê <span>dos Veloso</span></h1>
+            </div>
+            <div class="chips">
+                <div class="chip status"><i class="status-dot" id="statusDot"></i><span id="statusText">Conectando...</span></div>
+                <div class="chip people" id="participantsCount">👥 0</div>
+                <div class="chip room" id="roomBadge" hidden></div>
+            </div>
+        </header>
+
+        <main class="stage">
+            <section class="screen-col">
+                <div class="screen-fit" id="screenFit">
+                    <div class="video-frame" id="videoWrapper">
+                        <div class="empty-stage" id="placeholder">
+                            <img class="empty-art" src="assets/palco.svg" alt="">
+                            <div class="empty-content">
+                                <div class="empty-text">
+                                    <p class="eyebrow">Palco livre</p>
+                                    <h2>Quem abre a noite?</h2>
+                                    <p>Aponte a câmera do celular para o QR e peça a sua música.</p>
+                                </div>
+                                <div class="qr-tile big"><img id="qrBig" alt="QR Code para entrar no karaokê" width="300" height="300"></div>
+                            </div>
+                        </div>
+                        <div class="play-overlay" id="playOverlay" hidden>
+                            <button class="play-btn" id="playOverlayBtn" type="button" aria-label="Tocar vídeo">▶</button>
+                            <p id="playOverlayText">Toque para tocar com som</p>
+                        </div>
+                        <div class="video-error" id="videoError" hidden>
+                            <div class="err-ic" aria-hidden="true">😕</div>
+                            <p id="videoErrorText">Não foi possível reproduzir este vídeo.</p>
+                            <p class="err-help">Toque em <b>Pular</b> ou peça outra versão pelo celular.</p>
+                        </div>
+                        <div class="intro-card" id="introCard" aria-live="polite" hidden>
+                            <div class="intro-spot"></div>
+                            <p class="eyebrow">Agora no palco</p>
+                            <div class="intro-avatar" id="introAvatar">🎤</div>
+                            <div class="intro-name" id="introName"></div>
+                            <div class="intro-song" id="introSong"></div>
+                        </div>
+                        <div class="reactions-overlay" id="reactionsOverlay" aria-hidden="true"></div>
+                        <div class="mini-qr" id="miniQr" aria-hidden="true"><img id="qrMini" alt="" width="120" height="120"><span>Entre pelo celular</span></div>
+                    </div>
+                </div>
+
+                <div class="lower-third" id="lowerThird">
+                    <div class="singer-card empty" id="singerCard"><span class="empty-line">🎤 Ninguém cantando ainda</span></div>
+                    <div class="applause-meter" id="applauseMeter" hidden>
+                        <div class="am-ic" aria-hidden="true">👏</div>
+                        <div class="meter-bar" aria-hidden="true"><div class="meter-fill" id="applauseFill"></div></div>
+                        <div class="count" id="applauseCount">0</div>
+                    </div>
+                </div>
+            </section>
+
+            <aside class="rail">
+                <section class="panel qr-panel">
+                    <div class="qr-tile"><img id="qrcode" alt="QR Code para entrar no karaokê" width="200" height="200"></div>
+                    <div class="qr-copy">
+                        <h2>Entre pelo celular</h2>
+                        <p>Aponte a câmera para o QR</p>
+                        <div class="qr-link">
+                            <a class="qr-url" id="qrUrl" href="jogador.html" target="_blank" rel="noopener">jogador.html</a>
+                            <button class="copy-btn" id="copyLink" type="button" aria-label="Copiar link de entrada">Copiar</button>
+                        </div>
+                    </div>
+                </section>
+                <section class="panel queue-panel">
+                    <div class="panel-head"><h2>Próximos</h2><span class="badge" id="queueCount">0</span></div>
+                    <div class="queue-list" id="queueList"></div>
+                </section>
+                <section class="panel score-panel">
+                    <div class="panel-head"><h2>Placar</h2></div>
+                    <div class="scoreboard" id="scoreboard"></div>
+                </section>
+            </aside>
+        </main>
+
+        <div class="controls" id="controls" role="toolbar" aria-label="Controles da TV">
+            <div class="ctrl-group">
+                <button class="ctrl-btn btn-play" id="btnPlay" type="button" aria-pressed="false" title="Tocar / pausar (Espaço)"><span class="ic" aria-hidden="true">▶</span><span class="lbl">Tocar</span></button>
+                <button class="ctrl-btn btn-vote" id="btnVote" type="button" title="Abrir votação (V)"><span class="ic" aria-hidden="true">⭐</span><span class="lbl">Votar</span></button>
+                <button class="ctrl-btn btn-skip" id="btnSkip" type="button" title="Pular cantor (N)"><span class="ic" aria-hidden="true">⏭</span><span class="lbl">Pular</span></button>
+            </div>
+            <p class="ctrl-hint" aria-hidden="true"><kbd>Espaço</kbd> tocar · <kbd>V</kbd> votar · <kbd>N</kbd> pular · <kbd>P</kbd> palco · <kbd>F</kbd> tela cheia</p>
+            <div class="ctrl-group">
+                <button class="ctrl-btn btn-stage" id="btnStage" type="button" aria-pressed="false" title="Vídeo grande, sem a coluna da direita (P)"><span class="ic" aria-hidden="true">🎬</span><span class="lbl">Vídeo grande</span></button>
+                <button class="ctrl-btn btn-fs" id="btnFullscreen" type="button" aria-pressed="false" title="Tela cheia (F)"><span class="ic" aria-hidden="true">⛶</span><span class="lbl">Tela cheia</span></button>
+                <button class="ctrl-btn btn-reset" id="btnReset" type="button" title="Apaga fila, placar e votação desta sala"><span class="ic" aria-hidden="true">🗑</span><span class="lbl">Reset</span></button>
+            </div>
+        </div>
+    </div>
+
+    <div class="confirm-overlay" id="resetDialog" role="alertdialog" aria-modal="true" aria-labelledby="resetTitle" hidden>
+        <form class="confirm-box" id="resetForm">
+            <h2 id="resetTitle">Apagar tudo desta sala?</h2>
+            <p>A fila, o placar e a votação serão apagados para todos. Não dá para desfazer.</p>
+            <label for="resetInput">Digite <strong>APAGAR</strong> para confirmar</label>
+            <input id="resetInput" autocomplete="off" spellcheck="false">
+            <div class="confirm-actions">
+                <button type="button" class="ctrl-btn btn-cancel" id="resetCancel">Cancelar</button>
+                <button type="submit" class="ctrl-btn btn-danger" id="resetConfirm" disabled>Apagar tudo</button>
+            </div>
+        </form>
+    </div>
+
+    <div class="voting-overlay" id="votingOverlay" role="dialog" aria-modal="true" aria-labelledby="votingSinger">
+        <div class="voting-layout">
+            <div class="voting-clips">
+                <div class="polaroid">
+                    <div class="clip-display" id="clipDisplay">
+                        <div class="no-clips"><div class="icon" aria-hidden="true">📸</div><p>Mandem fotos pelo celular!</p></div>
+                    </div>
+                    <div class="clip-sender-tag" id="clipSenderTag" hidden>
+                        <img id="clipSenderPhoto" alt="" hidden>
+                        <span id="clipSenderName"></span>
+                    </div>
+                </div>
+            </div>
+            <div class="voting-panel">
+                <div class="voting-alert">Vote no celular!</div>
+                <div class="voting-singer-name" id="votingSinger">–</div>
+                <div class="voting-song-name" id="votingSong"></div>
+                <div class="ring-wrap">
+                    <svg class="ring" viewBox="0 0 120 120" aria-hidden="true">
+                        <circle class="ring-bg" cx="60" cy="60" r="52"/>
+                        <circle class="ring-fg" id="votingRing" cx="60" cy="60" r="52"/>
+                    </svg>
+                    <div class="voting-timer-giant" id="votingTimer">20</div>
+                </div>
+                <div class="voting-stats">
+                    <div class="vote-stat"><div class="value" id="statApplause">0</div><div class="label">👏 Aplausos</div></div>
+                    <div class="vote-stat"><div class="value" id="statVotes">0</div><div class="label">🗳 Votos</div></div>
+                    <div class="vote-stat"><div class="value" id="statAvg">–</div><div class="label">⭐ Média</div></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="result-overlay" id="resultOverlay" aria-live="polite" hidden>
+        <canvas class="confetti" id="confetti"></canvas>
+        <div class="result-card">
+            <p class="eyebrow">Que performance!</p>
+            <div class="result-avatar" id="resultAvatar">🎤</div>
+            <div class="result-name" id="resultName"></div>
+            <div class="result-song" id="resultSong"></div>
+            <div class="result-stars" id="resultStars" aria-hidden="true"></div>
+            <div class="result-score"><span id="resultScore">0</span><small>pontos</small></div>
+            <div class="result-detail" id="resultDetail"></div>
+        </div>
+    </div>
+
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+    <script src="https://www.gstatic.com/firebasejs/12.6.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/12.6.0/firebase-database-compat.js"></script>
+    <script src="vendor/qrcode.min.js"></script>
+    <script src="js/config.js"></script>
+    <script src="js/util.js"></script>
+    <script src="js/tv.js"></script>
+</body>
+</html>
