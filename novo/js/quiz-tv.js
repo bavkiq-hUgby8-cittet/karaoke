@@ -486,10 +486,15 @@
             return {
                 preview: pick.preview,
                 instrumental: !!inst,
+                trackTitle: pick.title || '',
+                trackArtist: (pick.artist && pick.artist.name) || '',
+                album: (pick.album && pick.album.title) || '',
                 cover: coverFrom && coverFrom.album ? (coverFrom.album.cover_xl || coverFrom.album.cover_big || coverFrom.album.cover_medium || null) : null
             };
         });
     }
+
+    window.KaraokeFindAudio = findAudio;
 
     function shuffle(a) {
         for (var i = a.length - 1; i > 0; i--) {

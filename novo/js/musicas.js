@@ -231,7 +231,7 @@ window.KARAOKE_MUSICAS = [
     { t: 'Pra Dizer Adeus', a: 'Titãs' },
     { t: 'Enquanto Houver Sol', a: 'Titãs' },
     { t: 'O Segundo Sol', a: 'Cássia Eller' },
-    { t: 'Relicário', a: 'Nando Reis' },
+    { t: 'Relicário', a: 'Cássia Eller' },
     { t: 'Por Onde Andei', a: 'Nando Reis' },
     { t: 'Marvin', a: 'Titãs' },
     { t: 'Não Quero Dinheiro', a: 'Tim Maia' },

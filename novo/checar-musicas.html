@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex">
+<title>Conferir músicas do Karaokê</title>
+<style>
+body { font: 14px/1.4 system-ui, sans-serif; background: #120a2a; color: #f4eefe; padding: 16px; }
+table { border-collapse: collapse; width: 100%; }
+td, th { border-bottom: 1px solid #3a2a66; padding: 4px 6px; text-align: left; vertical-align: top; }
+.inst { color: #2df5b0; } .orig { color: #ffc83d; } .none { color: #ff5c8a; font-weight: 700; }
+#sum { font-size: 18px; font-weight: 700; margin: 8px 0; }
+</style>
+</head>
+<body>
+<h1>Conferir músicas do Qual é a Música / Quem Canta Essa</h1>
+<p>Para cada música da lista, mostra qual faixa do Deezer o jogo tocaria. Verde: versão sem voz do cantor certo. Amarelo: gravação original do cantor. Vermelho: nada que bata (o jogo pula).</p>
+<div id="sum">Conferindo...</div>
+<pre id="bad"></pre>
+<table><thead><tr><th>#</th><th>Música</th><th>Toca</th><th>Faixa do Deezer</th></tr></thead><tbody id="rows"></tbody></table>
+<script src="js/util.js?v=20261219j"></script>
+<script src="js/musicas.js?v=20261219j"></script>
+<script>window.KaraokeModes = { register: function () {} };</script>
+<script src="js/quiz-tv.js?v=20261219j"></script>
+<script>
+(function () {
+    var songs = window.KARAOKE_MUSICAS;
+    var rows = document.getElementById('rows');
+    var counts = { inst: 0, orig: 0, none: 0 };
+    var bad = [];
+    var i = 0;
+    function one() {
+        if (i >= songs.length) {
+            document.getElementById('sum').textContent = 'Pronto: ' + songs.length + ' músicas. Sem voz: ' + counts.inst + ' · Original: ' + counts.orig + ' · Sem faixa que bata: ' + counts.none;
+            document.getElementById('bad').textContent = 'NAO_BATEM=' + JSON.stringify(bad);
+            return;
+        }
+        var s = songs[i], n = i + 1;
+        i++;
+        window.KaraokeFindAudio(s).then(function (r) {
+            var kind = !r ? 'none' : (r.instrumental ? 'inst' : 'orig');
+            counts[kind]++;
+            if (kind === 'none') bad.push(s.t + ' | ' + s.a);
+            var tr = document.createElement('tr');
+            tr.innerHTML = '<td>' + n + '</td><td></td><td class="' + kind + '">' + (kind === 'inst' ? 'sem voz' : kind === 'orig' ? 'original' : 'NADA') + '</td><td></td>';
+            tr.children[1].textContent = s.t + ' — ' + s.a;
+            tr.children[3].textContent = r ? (r.trackTitle + ' · ' + r.trackArtist + ' · ' + r.album) : '';
+            rows.appendChild(tr);
+            document.getElementById('sum').textContent = 'Conferindo ' + n + ' de ' + songs.length + '... sem voz ' + counts.inst + ' · original ' + counts.orig + ' · nada ' + counts.none;
+            setTimeout(one, 900);
+        });
+    }
+    one();
+})();
+</script>
+</body>
+</html>
