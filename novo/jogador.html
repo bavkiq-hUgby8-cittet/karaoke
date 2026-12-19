@@ -12,8 +12,8 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Outfit:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="css/player.css?v=20261219b">
-    <link rel="stylesheet" href="css/player-theme.css?v=20261219b">
+    <link rel="stylesheet" href="css/player.css?v=20261219c">
+    <link rel="stylesheet" href="css/player-theme.css?v=20261219c">
 </head>
 <body>
     <div class="container">
@@ -69,6 +69,21 @@
                 <div class="quiz-result" id="qResult" hidden></div>
                 <button class="action-btn btn-sing-this" id="qSingBtn" type="button" hidden>🎤 Quero cantar essa!</button>
                 <div class="quiz-mine" id="qMine"></div>
+            </div>
+
+            <div class="card duel-card" id="duelCard" hidden>
+                <h2 id="dTitle">⚔️ Duelo</h2>
+                <div class="d-row">
+                    <div class="d-side" id="dSideA"><div class="d-av" id="dAvA">🎤</div><span id="dNameA"></span></div>
+                    <span class="d-x">VS</span>
+                    <div class="d-side" id="dSideB"><div class="d-av" id="dAvB">🎤</div><span id="dNameB"></span></div>
+                </div>
+                <p class="d-song" id="dSong"></p>
+                <p class="d-text" id="dText"></p>
+                <div class="d-vote" id="dVoteBtns" hidden>
+                    <button class="quiz-btn q0" id="dVoteA" type="button">A</button>
+                    <button class="quiz-btn q1" id="dVoteB" type="button">B</button>
+                </div>
             </div>
 
             <div class="interaction-section" id="interactionSection">
@@ -218,8 +233,8 @@
     <script src="https://www.gstatic.com/firebasejs/12.6.0/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/12.6.0/firebase-database-compat.js"></script>
     <script src="vendor/html2canvas.min.js"></script>
-    <script src="js/config.js?v=20261219b"></script>
-    <script src="js/util.js?v=20261219b"></script>
-    <script src="js/player.js?v=20261219b"></script>
+    <script src="js/config.js?v=20261219c"></script>
+    <script src="js/util.js?v=20261219c"></script>
+    <script src="js/player.js?v=20261219c"></script>
 </body>
 </html>

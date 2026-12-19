@@ -29,6 +29,7 @@
     var resultTimer = null;
     var lastIntroId = null;
     var participantsN = 0;
+    var participantsMap = {};
     var applauseBy = {};
     var lastScores = null;
 
@@ -231,10 +232,10 @@
                 if (t && t.tagName === 'BUTTON' && k === ' ') return;
                 e.preventDefault(); togglePlay();
             }
-            else if (k === 'm') { e.preventDefault(); if (window.KaraokeQuizTV) window.KaraokeQuizTV.toggle(); }
-            else if (window.KaraokeQuizTV && window.KaraokeQuizTV.active() && (k === 'n' || k === 'v')) {
+            else if (k === 'm') { e.preventDefault(); if (window.KaraokeModes) window.KaraokeModes.openMenu(); }
+            else if (quizOn() && (k === 'n' || k === 'v')) {
                 e.preventDefault();
-                if (k === 'n') window.KaraokeQuizTV.next(); else window.KaraokeQuizTV.reveal();
+                if (k === 'n') window.KaraokeModes.next(); else window.KaraokeModes.reveal();
             }
             else if (k === 'v') { e.preventDefault(); startVoting(); }
             else if (k === 'n') { e.preventDefault(); skipSinger(); }
@@ -273,6 +274,7 @@
             var val = snap.val();
             var n = val ? Object.keys(val).length : 0;
             participantsN = n;
+            participantsMap = val || {};
             document.getElementById('participantsCount').textContent = '👥 ' + n;
             updateApplauseMeter();
         }, onErr);
@@ -594,7 +596,7 @@
     }
 
     var pendingIntro = null;
-    function quizOn() { return !!(window.KaraokeQuizTV && window.KaraokeQuizTV.active()); }
+    function quizOn() { return !!(window.KaraokeModes && window.KaraokeModes.busy()); }
 
     function whenStageFree(fn, isIntro) {
         if (!introShowing && !resultShowing && !quizOn()) { fn(); return; }
@@ -815,6 +817,7 @@
             setPlaying(false);
             if (currentSinger) setVoteAttention(true);
             hidePlayOverlay();
+            if (quizOn()) { window.KaraokeModes.videoEnded(); return; }
             if (currentSinger && !votingActive && !endingVote) startVoting();
         }
     }
@@ -864,7 +867,7 @@
 
     function renderScores(scores) {
         lastScores = scores;
-        if (window.KaraokeQuizTV && window.KaraokeQuizTV.active()) return;
+        if (quizOn()) return;
         var list = document.getElementById('scoreboard');
         var rows = U.scoreRows(scores);
         list.replaceChildren();
@@ -1283,7 +1286,16 @@
         renderScores: function () { renderScores(lastScores); },
         emptyState: emptyState,
         fitFrame: function () { fitFrame(); },
-        resume: function () { runPending(); }
+        resume: function () {
+            runPending();
+            if (!quizOn() && currentSinger && currentSinger.videoId && loadedVideoId !== currentSinger.videoId) loadVideo(currentSinger.videoId);
+            if (!currentSinger) document.getElementById('placeholder').classList.remove('hidden');
+        },
+        participants: function () { return participantsMap; },
+        playVideoId: function (id) { hideIntro(); document.getElementById('placeholder').classList.add('hidden'); loadVideo(id); },
+        playVideo: function () { playVideo(); },
+        stopVideo: function () { clearVideo(); if (!currentSinger) document.getElementById('placeholder').classList.remove('hidden'); else { loadedVideoId = null; } },
+        isPlaying: function () { return isPlaying; }
     };
 
     function showToast(message, type) {

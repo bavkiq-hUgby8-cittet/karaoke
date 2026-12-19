@@ -160,11 +160,14 @@
         gameRef.child('scores').on('value', function (snap) { renderScores(snap.val()); }, onErr);
         gameRef.child('voting').on('value', function (snap) { handleVoting(snap.val()); }, onErr);
         gameRef.child('lastResult').on('value', function (snap) { checkMyResult(snap.val()); }, onErr);
-        gameRef.child('mode').on('value', function (snap) { setQuizMode(snap.val() === 'quiz'); }, onErr);
+        gameRef.child('mode').on('value', function (snap) { setQuizMode(snap.val()); }, onErr);
+        gameRef.child('duel').on('value', function (snap) { handleDuel(snap.val()); }, onErr);
         gameRef.child('quiz').on('value', function (snap) { handleQuiz(snap.val()); }, onErr);
         document.getElementById('qSingBtn').addEventListener('click', singQuizSong);
+        document.getElementById('dVoteA').addEventListener('click', function () { voteDuel('a'); });
+        document.getElementById('dVoteB').addEventListener('click', function () { voteDuel('b'); });
         var ref = gameRef.child('participants/' + player.id);
-        ref.set({ name: player.name, timestamp: firebase.database.ServerValue.TIMESTAMP });
+        ref.set({ name: player.name, photo: player.photo || null, timestamp: firebase.database.ServerValue.TIMESTAMP });
         ref.onDisconnect().remove();
     }
 
@@ -893,11 +896,103 @@
         }
     }
 
+    // ---------- Duelo no celular ----------
+    var duelState = { id: null, voted: false, lastTurn: null, phase: null };
+
+    function handleDuel(d) {
+        var card = document.getElementById('duelCard');
+        if (!d || !d.a || !d.b) { card.hidden = true; return; }
+        card.hidden = false;
+        if (d.id !== duelState.id) {
+            duelState = { id: d.id, voted: false, lastTurn: null, phase: null };
+        }
+        var meA = d.a.id === player.id;
+        var meB = d.b.id === player.id;
+        var me = meA ? 'a' : (meB ? 'b' : null);
+        var other = me ? d[me === 'a' ? 'b' : 'a'] : null;
+        var title = document.getElementById('dTitle');
+        var text = document.getElementById('dText');
+        var btns = document.getElementById('dVoteBtns');
+        document.getElementById('dNameA').textContent = d.a.name;
+        document.getElementById('dNameB').textContent = d.b.name;
+        fillPhoneAvatar(document.getElementById('dAvA'), d.a.photo);
+        fillPhoneAvatar(document.getElementById('dAvB'), d.b.photo);
+        document.getElementById('dSong').textContent = d.song ? '🎵 ' + d.song.t + ' — ' + d.song.a : '';
+        document.getElementById('dSideA').classList.toggle('turn', d.phase === 'singing' && d.turn === 'a');
+        document.getElementById('dSideB').classList.toggle('turn', d.phase === 'singing' && d.turn === 'b');
+        btns.hidden = true;
+        card.classList.toggle('mine', !!me);
+        if (d.phase === 'draw') {
+            title.textContent = me ? '⚔️ Você foi sorteado!' : '⚔️ Duelo sorteado!';
+            text.textContent = me ? 'Você vai duelar com ' + other.name + '. Pegue o microfone!' : 'Prepare os aplausos.';
+            if (me && duelState.phase !== 'draw' && navigator.vibrate) navigator.vibrate([200, 80, 200, 80, 200]);
+        } else if (d.phase === 'singing') {
+            var turnName = d[d.turn] ? d[d.turn].name : '';
+            title.textContent = '⚔️ Duelo valendo!';
+            text.textContent = me ? (d.turn === me ? '🎤 Sua vez! Cante agora.' : 'Vez de ' + turnName + '. Prepare a próxima parte.') : 'Vez de ' + turnName + '.';
+            if (me && d.turn === me && duelState.lastTurn !== d.turn && navigator.vibrate) navigator.vibrate(150);
+            duelState.lastTurn = d.turn;
+        } else if (d.phase === 'voting') {
+            title.textContent = '🗳 Quem cantou melhor?';
+            if (me) {
+                text.textContent = 'A plateia está votando. Torça!';
+            } else if (duelState.voted) {
+                text.textContent = 'Voto enviado! Veja o resultado na TV.';
+            } else {
+                text.textContent = 'Toque em quem ganhou o duelo.';
+                btns.hidden = false;
+                document.getElementById('dVoteA').textContent = 'A · ' + d.a.name;
+                document.getElementById('dVoteB').textContent = 'B · ' + d.b.name;
+            }
+            if (duelState.phase !== 'voting' && navigator.vibrate) navigator.vibrate([100, 50, 100]);
+        } else if (d.phase === 'result') {
+            if (d.winner === 'tie') {
+                title.textContent = '🤝 Empate!';
+                text.textContent = d.votesA + ' a ' + d.votesB + '. Os dois levam pontos.';
+            } else {
+                var w = d[d.winner];
+                title.textContent = me ? (d.winner === me ? '🏆 Você venceu!' : '👏 Foi por pouco!') : '🏆 ' + w.name + ' venceu!';
+                text.textContent = d.votesA + ' a ' + d.votesB + ' na votação.';
+            }
+        }
+        duelState.phase = d.phase;
+    }
+
+    function fillPhoneAvatar(node, photo) {
+        node.replaceChildren();
+        var src = U.safeDataImage(photo);
+        if (src) {
+            var img = document.createElement('img');
+            img.src = src;
+            img.alt = '';
+            node.appendChild(img);
+        } else {
+            node.textContent = '🎤';
+        }
+    }
+
+    function voteDuel(side) {
+        if (duelState.voted || !duelState.id || !player.id) return;
+        duelState.voted = true;
+        gameRef.child('duel/votes/' + player.id).set(side).then(function () {
+            if (navigator.vibrate) navigator.vibrate([60, 30, 60]);
+            document.getElementById('dVoteBtns').hidden = true;
+            document.getElementById('dText').textContent = 'Voto enviado! Veja o resultado na TV.';
+        }).catch(function () {
+            duelState.voted = false;
+            showToast('O voto não foi enviado', 'error');
+        });
+    }
+
     // ---------- Qual é a Música no celular ----------
-    function setQuizMode(on) {
-        quizMode = !!on;
-        document.body.classList.toggle('quiz-mode', quizMode);
+    var VARIANT_NAMES = { quiz: '🎵 Qual é a música?', artist: '🎙️ Quem canta essa?', hum: '🎶 Cantarola' };
+
+    function setQuizMode(mode) {
+        var alt = !!mode && mode !== 'karaoke';
+        quizMode = alt && mode !== 'duel';
+        document.body.classList.toggle('quiz-mode', alt);
         if (!quizMode) document.getElementById('quizCard').hidden = true;
+        if (mode !== 'duel') document.getElementById('duelCard').hidden = true;
     }
 
     function handleQuiz(q) {
@@ -937,9 +1032,33 @@
             quizState.seenAt = Date.now();
             result.hidden = true;
             sing.hidden = true;
-            document.getElementById('qTitle').textContent = '🎵 Qual é a música?';
-            hint.textContent = 'Ouça na TV e toque na resposta. Quanto mais rápido, mais pontos.';
+            var amHummer = q.variant === 'hum' && q.hummerId === player.id;
+            quizState.hummer = amHummer;
+            document.getElementById('qTitle').textContent = VARIANT_NAMES[q.variant] || VARIANT_NAMES.quiz;
+            hint.textContent = q.variant === 'hum'
+                ? (q.question || 'Que música é essa?') + ' Quanto mais rápido, mais pontos.'
+                : (q.variant === 'artist' ? 'Ouça na TV e toque em quem canta.' : 'Ouça na TV e toque na resposta.') + ' Quanto mais rápido, mais pontos.';
             opts.replaceChildren();
+            if (amHummer) {
+                var secret = document.createElement('div');
+                secret.className = 'hum-secret';
+                var s1 = document.createElement('p');
+                s1.textContent = 'Sua vez de cantarolar! Só você vê:';
+                var s2 = document.createElement('strong');
+                s2.textContent = (q.secret && q.secret.t) || '';
+                var s3 = document.createElement('span');
+                s3.textContent = (q.secret && q.secret.a) || '';
+                var s4 = document.createElement('p');
+                s4.className = 'hum-rule';
+                s4.textContent = 'Cantarole a melodia sem falar a letra. Você ganha 30 pontos por pessoa que acertar.';
+                secret.append(s1, s2, s3, s4);
+                opts.appendChild(secret);
+                hint.textContent = 'Esconda a tela e capriche no "lá-lá-lá" 🎶';
+                if (navigator.vibrate) navigator.vibrate([120, 60, 120]);
+                startQuizTimer(Number(q.seconds) || 40);
+                if (q.phase === 'reveal') showQuizReveal(q);
+                return;
+            }
             (q.options || []).forEach(function (label, i) {
                 var b = document.createElement('button');
                 b.type = 'button';
@@ -1005,12 +1124,15 @@
             b.classList.toggle('wrong', k !== q.correct);
         });
         var mine = (q.winners || []).filter(function (w) { return w.id === player.id; })[0];
+        if (quizState.hummer) mine = q.hummerPts ? { pts: q.hummerPts } : null;
         var result = document.getElementById('qResult');
         result.hidden = false;
         result.className = 'quiz-result ' + (mine ? 'ok' : 'miss');
         result.replaceChildren();
         var big = document.createElement('strong');
-        big.textContent = mine ? 'Acertou! +' + mine.pts + ' pontos' : (quizState.answered ? 'Não foi dessa vez' : 'Tempo esgotado');
+        big.textContent = quizState.hummer
+            ? (mine ? 'Cantarolou bem! +' + mine.pts + ' pontos' : 'Ninguém acertou dessa vez')
+            : (mine ? 'Acertou! +' + mine.pts + ' pontos' : (quizState.answered ? 'Não foi dessa vez' : 'Tempo esgotado'));
         var line = document.createElement('span');
         line.textContent = (q.title || '') + ' — ' + (q.artist || '');
         result.append(big, line);

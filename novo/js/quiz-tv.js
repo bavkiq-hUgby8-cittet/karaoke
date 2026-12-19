@@ -1,87 +1,57 @@
-// "Qual é a Música" na TV: toca um trecho instrumental, os celulares escolhem entre 4 opções.
-// O áudio vem das prévias de 30 segundos do Deezer (versão instrumental ou karaokê quando existe).
+// Jogos de adivinhar na TV: "Qual é a Música", "Quem Canta Essa" e "Cantarola".
+// Os dois primeiros tocam a prévia de 30 segundos do Deezer (instrumental ou karaokê quando existe).
+// No Cantarola não toca nada: o celular de uma pessoa mostra a música em segredo e ela cantarola.
 (function () {
     'use strict';
 
     var U = window.KaraokeUtil;
-    var TV = window.KaraokeTV;
     var SONGS = (window.KARAOKE_MUSICAS || []).slice();
     var ROUNDS = 10;
-    var PLAY_SECONDS = 25;
     var REVEAL_SECONDS = 9;
 
-    var on = false;
+    var VARIANTS = {
+        quiz: { id: 'quiz', name: 'Qual é a Música', icon: '🎵', audio: true, seconds: 25, question: 'Qual é a música?' },
+        artist: { id: 'artist', name: 'Quem Canta Essa', icon: '🎙️', audio: true, seconds: 25, question: 'Quem canta essa?' },
+        hum: { id: 'hum', name: 'Cantarola', icon: '🎶', audio: false, seconds: 40, question: 'Que música é essa?' }
+    };
+
+    var V = null;              // variante ativa
     var deck = [];
     var roundNo = 0;
-    var round = null;          // { id, song, options, correct, startAt, preview, instrumental, cover }
+    var round = null;
     var phase = 'idle';        // idle | loading | playing | reveal | end
     var tickTimer = null;
     var phaseTimer = null;
     var answers = {};
     var answersRef = null;
-    var quizScores = null;
+    var hummerOrder = [];
     var audio = new Audio();
     audio.preload = 'auto';
 
     var $ = function (id) { return document.getElementById(id); };
+    var TV = function () { return window.KaraokeTV; };
+    var Modes = function () { return window.KaraokeModes; };
 
-    document.addEventListener('DOMContentLoaded', function () {
-        if (!TV) return;
-        $('btnMode').addEventListener('click', toggle);
-        $('btnQuizNext').addEventListener('click', next);
-        $('btnQuizReveal').addEventListener('click', reveal);
-        setTimeout(function () {
-            var ref = TV.ref();
-            if (!ref) return;
-            ref.child('quizScores').on('value', function (snap) {
-                quizScores = snap.val();
-                if (on) renderQuizScores();
-            });
-            // Se a TV recarregar no meio do jogo, volta ao Karaokê.
-            ref.child('mode').once('value', function (snap) {
-                if (snap.val() === 'quiz') ref.update({ mode: 'karaoke', quiz: null });
-            });
-        }, 0);
-    });
-
-    function active() { return on; }
-
-    function toggle() {
-        if (on) stop(); else start();
-    }
-
-    function start() {
-        if (!SONGS.length) { TV.showToast('A lista de músicas está vazia', 'error'); return; }
-        on = true;
-        document.body.classList.add('quiz-mode');
-        $('modeChip').hidden = false;
-        $('btnMode').querySelector('.lbl').textContent = 'Voltar ao Karaokê';
-        $('btnMode').querySelector('.ic').textContent = '🎤';
+    function start(variantId) {
+        V = VARIANTS[variantId];
+        if (!SONGS.length) { TV().showToast('A lista de músicas está vazia', 'error'); return; }
         $('quizStage').hidden = false;
-        TV.pauseVideo();
         deck = shuffle(SONGS.slice());
         roundNo = 0;
-        TV.ref().update({ mode: 'quiz', quizScores: null, quiz: null });
-        renderQuizScores();
-        TV.fitFrame();
+        phase = 'idle';
+        hummerOrder = [];
+        TV().ref().update({ mode: V.id, quiz: null });
+        Modes().renderGameScores();
         next();
     }
 
     function stop() {
-        on = false;
         clearTimers();
         audio.pause();
         if (answersRef) answersRef.off();
-        document.body.classList.remove('quiz-mode');
-        $('modeChip').hidden = true;
-        $('btnMode').querySelector('.lbl').textContent = 'Qual é a Música';
-        $('btnMode').querySelector('.ic').textContent = '🎵';
         $('quizStage').hidden = true;
         phase = 'idle';
-        TV.ref().update({ mode: 'karaoke', quiz: null });
-        TV.renderScores();
-        TV.resume();
-        TV.fitFrame();
+        V = null;
     }
 
     function clearTimers() {
@@ -89,91 +59,148 @@
         clearTimeout(phaseTimer);
     }
 
+    function buttons() {
+        if (phase === 'playing') Modes().setButtons({ label: 'Pular música', icon: '⏭' }, { label: 'Revelar', icon: '👀' });
+        else if (phase === 'end') Modes().setButtons({ label: 'Jogar de novo', icon: '🔁' }, null);
+        else Modes().setButtons({ label: 'Próxima música', icon: '⏭' }, null);
+    }
+
     function next() {
-        if (!on || phase === 'loading') return;
-        if (phase === 'end') {
-            roundNo = 0;
-            TV.ref().child('quizScores').remove();
-        }
+        if (!V || phase === 'loading') return;
+        if (phase === 'end') roundNo = 0;
         clearTimers();
         audio.pause();
         if (roundNo >= ROUNDS) { finish(); return; }
         roundNo += 1;
         phase = 'loading';
+        buttons();
         setStage('loading');
-        loadRound(0);
+        if (V.audio) loadRound(0); else startHum();
+    }
+
+    function pickSong() {
+        var song = deck.shift();
+        if (!song) { deck = shuffle(SONGS.slice()); song = deck.shift(); }
+        return song;
     }
 
     function loadRound(tries) {
-        var song = deck.shift();
-        if (!song) { deck = shuffle(SONGS.slice()); song = deck.shift(); }
+        var song = pickSong();
+        var variant = V;
         findAudio(song).then(function (found) {
-            if (!on) return;
+            if (V !== variant) return;
             if (!found) {
                 if (tries < 6) { loadRound(tries + 1); return; }
-                phase = 'idle';
-                roundNo -= 1;
-                setStage('error');
+                failRound('Não consegui tocar as músicas agora. Confira a internet e toque em Próxima música.');
                 return;
             }
-            startRound(song, found);
+            startRound(song, found, null);
         });
     }
 
-    function startRound(song, found) {
-        var options = [song];
-        var pool = shuffle(SONGS.filter(function (s) { return s !== song; }));
-        while (options.length < 4 && pool.length) options.push(pool.shift());
-        options = shuffle(options);
+    function failRound(text) {
+        phase = 'idle';
+        roundNo = Math.max(0, roundNo - 1);
+        buttons();
+        setStage('message', text);
+    }
+
+    // Cantarola: escolhe quem cantarola, em rodízio entre quem está com o celular aberto.
+    function startHum() {
+        var people = TV().participants() || {};
+        var ids = Object.keys(people);
+        if (ids.length < 2) {
+            failRound('O Cantarola precisa de pelo menos 2 celulares conectados. Peça para entrarem pelo QR.');
+            return;
+        }
+        hummerOrder = hummerOrder.filter(function (id) { return ids.indexOf(id) !== -1; });
+        if (!hummerOrder.length) hummerOrder = shuffle(ids.slice());
+        var hid = hummerOrder.shift();
+        var p = people[hid] || {};
+        startRound(pickSong(), null, { id: hid, name: U.cleanName(p.name || 'Alguém') || 'Alguém', photo: U.safeDataImage(p.photo) || null });
+    }
+
+    function buildOptions(song) {
+        if (V.id === 'artist') {
+            var artists = [song.a];
+            shuffle(SONGS.map(function (s) { return s.a; })).forEach(function (a) {
+                if (artists.length < 4 && artists.indexOf(a) === -1) artists.push(a);
+            });
+            artists = shuffle(artists);
+            return { items: artists.map(function (a) { return { t: a, a: '' }; }), correct: artists.indexOf(song.a) };
+        }
+        var opts = [song];
+        shuffle(SONGS.filter(function (s) { return s !== song && s.t !== song.t; })).forEach(function (s) {
+            if (opts.length < 4) opts.push(s);
+        });
+        opts = shuffle(opts);
+        return { items: opts, correct: opts.indexOf(song) };
+    }
+
+    function startRound(song, found, hummer) {
+        var built = buildOptions(song);
         round = {
             id: 'r' + Date.now().toString(36),
             song: song,
-            options: options,
-            correct: options.indexOf(song),
+            options: built.items,
+            correct: built.correct,
             startAt: 0,
-            preview: found.preview,
-            instrumental: found.instrumental,
-            cover: found.cover
+            instrumental: found ? found.instrumental : true,
+            cover: found ? found.cover : null,
+            hummer: hummer
         };
         answers = {};
-        audio.src = found.preview;
-        audio.currentTime = 0;
-        var started = audio.play();
         var go = function () {
-            if (!on || !round) return;
+            if (!V || !round) return;
             round.startAt = Date.now();
             phase = 'playing';
+            buttons();
             setStage('playing');
-            TV.ref().child('quiz').set({
+            var data = {
                 id: round.id,
+                variant: V.id,
                 phase: 'playing',
                 round: roundNo,
                 total: ROUNDS,
-                seconds: PLAY_SECONDS,
-                options: options.map(function (o) { return o.t + ' — ' + o.a; }),
+                seconds: V.seconds,
+                question: questionText(),
+                options: round.options.map(function (o) { return o.a ? o.t + ' — ' + o.a : o.t; }),
                 startedAt: round.startAt
-            });
+            };
+            if (hummer) {
+                data.hummerId = hummer.id;
+                data.hummerName = hummer.name;
+                data.secret = { t: song.t, a: song.a };
+            }
+            TV().ref().child('quiz').set(data);
             listenAnswers();
             tickTimer = setInterval(tick, 200);
             tick();
         };
+        if (!V.audio) { go(); return; }
+        audio.src = found.preview;
+        try { audio.currentTime = 0; } catch (e) {}
+        var started = audio.play();
         if (started && started.then) {
             started.then(go).catch(function () {
-                TV.showToast('Toque em Próxima música para liberar o som', 'error');
-                phase = 'idle';
-                roundNo -= 1;
-                setStage('blocked');
+                failRound('Toque em Próxima música para liberar o som.');
             });
         } else {
             go();
         }
     }
 
+    function questionText() {
+        if (V.id === 'hum' && round.hummer) return 'Que música ' + round.hummer.name + ' está cantarolando?';
+        return V.question;
+    }
+
     function listenAnswers() {
         if (answersRef) answersRef.off();
-        answersRef = TV.ref().child('quizAnswers/' + round.id);
+        answersRef = TV().ref().child('quizAnswers/' + round.id);
         answersRef.on('value', function (snap) {
             answers = snap.val() || {};
+            if (round && round.hummer) delete answers[round.hummer.id];
             var n = Object.keys(answers).length;
             $('quizAnswered').textContent = n + (n === 1 ? ' resposta' : ' respostas');
         });
@@ -182,54 +209,63 @@
     function tick() {
         if (phase !== 'playing') return;
         var elapsed = (Date.now() - round.startAt) / 1000;
-        var left = Math.max(0, PLAY_SECONDS - elapsed);
-        $('quizTimerFill').style.width = (100 * left / PLAY_SECONDS) + '%';
+        var left = Math.max(0, V.seconds - elapsed);
+        $('quizTimerFill').style.width = (100 * left / V.seconds) + '%';
         $('quizTimerFill').classList.toggle('urgent', left <= 5);
         if (left <= 0) reveal();
     }
 
     function reveal() {
-        if (phase !== 'playing' || !round) return;
+        if (!V) return;
+        if (phase !== 'playing' || !round) { next(); return; }
         phase = 'reveal';
         clearTimers();
         var r = round;
         var winners = [];
         Object.keys(answers).forEach(function (pid) {
+            if (r.hummer && pid === r.hummer.id) return;
             var a = answers[pid] || {};
             if (Number(a.choice) !== r.correct) return;
-            var secs = Math.max(0, Math.min(PLAY_SECONDS, (Number(a.ms) || PLAY_SECONDS * 1000) / 1000));
-            var pts = Math.round(100 - 50 * (secs / PLAY_SECONDS));
-            winners.push({ id: pid, name: U.cleanName(a.name || 'Jogador') || 'Jogador', pts: pts, secs: secs });
+            var secs = Math.max(0, Math.min(V.seconds, (Number(a.ms) || V.seconds * 1000) / 1000));
+            var pts = Math.round(100 - 50 * (secs / V.seconds));
+            winners.push({ id: pid, name: U.cleanName(a.name || 'Jogador') || 'Jogador', pts: pts });
         });
         winners.sort(function (a, b) { return b.pts - a.pts; });
-        winners.forEach(function (w) {
-            TV.ref().child('quizScores/' + U.scoreKey(w.name)).transaction(function (cur) {
-                var prev = typeof cur === 'number' ? cur : (cur && cur.points) || 0;
-                return { name: w.name, points: prev + w.pts };
-            });
-        });
-        TV.ref().child('quiz').update({
+        winners.forEach(function (w) { Modes().addPoints(w.name, w.pts); });
+        var hummerPts = 0;
+        if (r.hummer) {
+            hummerPts = Math.min(100, winners.length * 30);
+            if (hummerPts) Modes().addPoints(r.hummer.name, hummerPts);
+        }
+        TV().ref().child('quiz').update({
             phase: 'reveal',
             correct: r.correct,
             title: r.song.t,
             artist: r.song.a,
             cover: r.cover || null,
-            winners: winners.slice(0, 20).map(function (w) { return { id: w.id, name: w.name, pts: w.pts }; })
+            hummerPts: hummerPts,
+            winners: winners.slice(0, 20)
         });
-        setStage('reveal', winners);
-        if (winners.length) TV.confetti(2500);
+        buttons();
+        setStage('reveal', { winners: winners, hummerPts: hummerPts });
+        if (winners.length) TV().confetti(2500);
         phaseTimer = setTimeout(function () {
-            if (on && phase === 'reveal') next();
+            if (V && phase === 'reveal') next();
         }, REVEAL_SECONDS * 1000);
     }
 
     function finish() {
         phase = 'end';
         audio.pause();
-        var rows = U.scoreRows(quizScores);
-        TV.ref().child('quiz').set({ phase: 'end', round: ROUNDS, total: ROUNDS, top: rows.slice(0, 3) });
-        setStage('end', rows);
-        if (rows.length) TV.confetti(4200);
+        var variant = V;
+        buttons();
+        TV().ref().child('quizScores').once('value', function (snap) {
+            if (V !== variant) return;
+            var rows = U.scoreRows(snap.val());
+            TV().ref().child('quiz').set({ variant: variant.id, phase: 'end', round: ROUNDS, total: ROUNDS, top: rows.slice(0, 3) });
+            setStage('end', rows);
+            if (rows.length) TV().confetti(4200);
+        });
     }
 
     // ---------- Tela ----------
@@ -237,29 +273,33 @@
         var opts = $('quizOptions');
         var rev = $('quizReveal');
         var vinyl = $('quizVinyl');
+        var note = $('quizNote');
         $('quizTag').hidden = true;
         $('quizCover').hidden = true;
-        $('quizNote').hidden = false;
+        note.hidden = false;
+        note.replaceChildren();
+        note.textContent = V && V.id === 'hum' ? '🎶' : '♪';
+        $('quizLabel').classList.remove('hummer');
         $('quizEq').classList.remove('on');
         vinyl.classList.remove('spin');
         rev.hidden = true;
         opts.replaceChildren();
-        $('quizRound').textContent = 'Rodada ' + Math.min(ROUNDS, Math.max(1, roundNo)) + ' de ' + ROUNDS;
+        var prefix = V ? V.icon + ' ' + V.name + ' · ' : '';
+        $('quizRound').textContent = prefix + 'Rodada ' + Math.min(ROUNDS, Math.max(1, roundNo)) + ' de ' + ROUNDS;
         if (kind === 'loading') {
-            $('quizQuestion').textContent = 'Escolhendo a música...';
+            $('quizQuestion').textContent = V && V.id === 'hum' ? 'Escolhendo quem cantarola...' : 'Escolhendo a música...';
             $('quizTimerFill').style.width = '100%';
             $('quizAnswered').textContent = '';
             return;
         }
-        if (kind === 'error' || kind === 'blocked') {
-            $('quizQuestion').textContent = kind === 'error'
-                ? 'Não consegui tocar as músicas agora. Confira a internet e toque em Próxima música.'
-                : 'Toque em Próxima música para liberar o som.';
+        if (kind === 'message') {
+            $('quizQuestion').textContent = data;
+            $('quizAnswered').textContent = '';
             return;
         }
         if (kind === 'end') {
-            $('quizRound').textContent = 'Fim de jogo';
-            $('quizQuestion').textContent = 'Quem conhece mais música?';
+            $('quizRound').textContent = prefix + 'Fim de jogo';
+            $('quizQuestion').textContent = 'Placar dos jogos';
             var rows = data || [];
             var medals = ['🥇', '🥈', '🥉'];
             rows.slice(0, 3).forEach(function (row, i) {
@@ -274,13 +314,17 @@
                 li0.textContent = 'Ninguém pontuou desta vez';
                 opts.appendChild(li0);
             }
-            $('quizAnswered').textContent = 'Próxima música começa outro jogo';
+            $('quizAnswered').textContent = 'Jogar de novo começa outra partida';
             return;
         }
-        $('quizQuestion').textContent = kind === 'reveal' ? 'Era essa!' : 'Qual é a música?';
-        if (!round.instrumental) {
+        $('quizQuestion').textContent = kind === 'reveal' ? 'Era essa!' : questionText();
+        if (V.audio && !round.instrumental) {
             $('quizTag').hidden = false;
             $('quizTag').textContent = 'versão original';
+        }
+        if (round.hummer) {
+            TV().fillAvatar(note, round.hummer.photo, '🎶');
+            $('quizLabel').classList.add('hummer');
         }
         round.options.forEach(function (o, i) {
             var li = document.createElement('li');
@@ -290,57 +334,38 @@
             letter.textContent = 'ABCD'[i];
             var txt = document.createElement('span');
             txt.textContent = o.t;
-            var art = document.createElement('small');
-            art.textContent = o.a;
-            txt.appendChild(art);
+            if (o.a) {
+                var art = document.createElement('small');
+                art.textContent = o.a;
+                txt.appendChild(art);
+            }
             li.append(letter, txt);
             opts.appendChild(li);
         });
         if (kind === 'playing') {
-            vinyl.classList.add('spin');
-            $('quizEq').classList.add('on');
+            if (V.audio) {
+                vinyl.classList.add('spin');
+                $('quizEq').classList.add('on');
+            }
             return;
         }
         // revelação
-        vinyl.classList.add('spin');
+        if (V.audio) vinyl.classList.add('spin');
         if (round.cover) {
             $('quizCover').src = round.cover;
             $('quizCover').hidden = false;
-            $('quizNote').hidden = true;
+            note.hidden = true;
         }
         rev.hidden = false;
         $('quizAnswer').textContent = round.song.t;
         $('quizArtist').textContent = round.song.a;
-        var winners = data || [];
-        $('quizWinners').textContent = winners.length
+        var winners = (data && data.winners) || [];
+        var line = winners.length
             ? 'Acertaram: ' + winners.slice(0, 5).map(function (w) { return w.name + ' +' + w.pts; }).join(' · ') + (winners.length > 5 ? ' e mais ' + (winners.length - 5) : '')
             : 'Ninguém acertou essa!';
+        if (round.hummer && data && data.hummerPts) line += '  ·  ' + round.hummer.name + ' +' + data.hummerPts + ' por cantarolar';
+        $('quizWinners').textContent = line;
         $('quizTimerFill').style.width = '0%';
-    }
-
-    function renderQuizScores() {
-        var list = $('scoreboard');
-        var rows = U.scoreRows(quizScores);
-        list.replaceChildren();
-        if (!rows.length) {
-            list.appendChild(TV.emptyState('🎵', 'Ninguém pontuou ainda'));
-            return;
-        }
-        rows.slice(0, 10).forEach(function (row, i) {
-            var item = document.createElement('div');
-            item.className = 'score-item';
-            var rank = document.createElement('div');
-            rank.className = 'rank';
-            rank.textContent = i < 3 ? ['🥇', '🥈', '🥉'][i] : String(i + 1);
-            var name = document.createElement('div');
-            name.className = 'name';
-            name.textContent = row.name;
-            var pts = document.createElement('div');
-            pts.className = 'pts';
-            pts.textContent = row.points + ' pts';
-            item.append(rank, name, pts);
-            list.appendChild(item);
-        });
     }
 
     // ---------- Deezer ----------
@@ -417,5 +442,18 @@
         return a;
     }
 
-    window.KaraokeQuizTV = { active: active, toggle: toggle, next: next, reveal: reveal, _find: findAudio, _norm: norm };
+    Object.keys(VARIANTS).forEach(function (id) {
+        var v = VARIANTS[id];
+        window.KaraokeModes.register({
+            id: id,
+            name: v.name,
+            icon: v.icon,
+            start: function () { start(id); },
+            stop: stop,
+            next: next,
+            reveal: reveal
+        });
+    });
+
+    window.KaraokeQuizTV = { _find: findAudio, _norm: norm };
 })();
