@@ -28,6 +28,7 @@
     var answersRef = null;
     var hummerOrder = [];
     var audio = new Audio();
+    window.__quizAudio = audio;
     audio.preload = 'auto';
 
     var $ = function (id) { return document.getElementById(id); };
@@ -433,27 +434,45 @@
     var VERSION_RE = /karaok|instrumental|playback|backing track|minus one/i;
     var VOCAL_RE = /with (lead )?vocals?|com voz|vocal version|demo/i;
 
+    // O título tem que bater de verdade (não só "conter"): "Você" não pode casar com qualquer
+    // música que tenha "você" no nome. Vale o título inteiro ou um pedaço entre parênteses ou após " - ".
+    function titleOk(trackTitle, wanted) {
+        var parts = [trackTitle].concat(String(trackTitle || '').split(/[()\[\]]| - | – /));
+        return parts.some(function (p) {
+            var n = norm(p);
+            return n && (n === wanted || (wanted.length >= 10 && n.indexOf(wanted) !== -1));
+        });
+    }
+
+    var ARTIST_STOP = { the: 1, os: 1, as: 1, o: 1, a: 1, grupo: 1, banda: 1, mc: 1, dj: 1, trio: 1, de: 1, do: 1, da: 1, e: 1 };
+    function artistKey(artist) {
+        var words = norm(artist).split(' ').filter(function (w) { return w.length >= 3 && !ARTIST_STOP[w]; });
+        return words[0] || norm(artist);
+    }
+
+    // A versão sem voz só vale se disser de quem é a música (ex.: "Originally Performed by ...").
+    // Sem isso, pode ser outra música com o mesmo nome; aí toca a gravação original do cantor.
     function findAudio(song) {
         var title = norm(song.t);
-        var artist = norm(song.a);
-        var matches = function (t) { return t.preview && norm(t.title).indexOf(title) !== -1; };
+        var who = artistKey(song.a);
+        var byArtist = function (t) { return t.artist && norm(t.artist.name).indexOf(who) !== -1; };
         var original = Promise.all([
             deezer('artist:"' + song.a + '" track:"' + song.t + '"'),
             deezer(song.t + ' ' + song.a)
         ]).then(function (lists) {
-            var all = lists[0].concat(lists[1]);
-            return all.filter(function (t) {
-                return matches(t) && t.artist && norm(t.artist.name).indexOf(artist.split(' ')[0]) !== -1 && !VERSION_RE.test(t.title);
-            })[0] || all.filter(matches)[0] || null;
+            var all = lists[0].concat(lists[1]).filter(function (t) { return t.preview && titleOk(t.title, title) && byArtist(t); });
+            return all.filter(function (t) { return !VERSION_RE.test(t.title); })[0] || null;
         });
         var instrumental = Promise.all([
-            deezer(song.t + ' instrumental'),
+            deezer(song.t + ' ' + song.a + ' karaoke'),
+            deezer(song.t + ' ' + song.a + ' instrumental'),
             deezer(song.t + ' karaoke')
         ]).then(function (lists) {
-            var all = lists[0].concat(lists[1]);
+            var all = lists[0].concat(lists[1], lists[2]);
             var ok = all.filter(function (t) {
+                if (!t.preview || !titleOk(t.title, title)) return false;
                 var label = (t.title || '') + ' ' + (t.album && t.album.title || '') + ' ' + (t.artist && t.artist.name || '');
-                return matches(t) && VERSION_RE.test(label) && !VOCAL_RE.test(label);
+                return VERSION_RE.test(label) && !VOCAL_RE.test(label) && norm(label).indexOf(who) !== -1;
             });
             ok.sort(function (a, b) { return (/instrumental/i.test(b.title) ? 1 : 0) - (/instrumental/i.test(a.title) ? 1 : 0); });
             return ok[0] || null;

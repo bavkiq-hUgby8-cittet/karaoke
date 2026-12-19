@@ -87,7 +87,14 @@
         firebase.database().ref('.info/connected').on('value', function (snap) {
             var on = snap.val() === true;
             setStatus(on, on ? 'Conectado' : 'Reconectando...');
+            // Celular que bloqueou a tela ou trocou de app perde a conexão e sai da lista.
+            // Ao voltar, entra de novo para os outros verem (convite, Duelo, Cantarola).
+            if (on) markPresent();
         });
+        document.addEventListener('visibilitychange', function () {
+            if (document.visibilityState === 'visible') markPresent();
+        });
+        window.addEventListener('pageshow', markPresent);
 
         lastResultSeen = sessionStorage.getItem(U.storageKey('result')) || '';
         if (!checkSession()) document.getElementById('nameInput').focus();
@@ -191,9 +198,14 @@
             document.getElementById('dResults').replaceChildren();
             showToast('A TV vai sortear a música', 'success');
         });
+        markPresent();
+    }
+
+    function markPresent() {
+        if (!listenersReady || !player.id || !gameRef) return;
         var ref = gameRef.child('participants/' + player.id);
-        ref.set({ name: player.name, photo: player.photo || null, timestamp: firebase.database.ServerValue.TIMESTAMP });
         ref.onDisconnect().remove();
+        ref.set({ name: player.name, photo: player.photo || null, timestamp: firebase.database.ServerValue.TIMESTAMP });
     }
 
     function resetUser() {
