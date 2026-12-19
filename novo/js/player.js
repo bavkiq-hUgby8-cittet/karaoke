@@ -847,7 +847,7 @@
             var safeName = (player.name || 'veloso').replace(/[^\w\-]+/g, '-').slice(0, 24);
             var file = new File([blob], 'karaoke-' + safeName + '.png', { type: 'image/png' });
             if (navigator.canShare && navigator.canShare({ files: [file] })) {
-                await navigator.share({ files: [file], title: 'Karaokê dos Veloso' });
+                await navigator.share({ files: [file], title: 'Karaokê' });
                 showToast('Imagem pronta', 'success');
                 return;
             }
