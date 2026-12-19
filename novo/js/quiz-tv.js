@@ -5,7 +5,7 @@
     'use strict';
 
     var U = window.KaraokeUtil;
-    var SONGS = (window.KARAOKE_MUSICAS || []).slice();
+    var SONGS = (window.KARAOKE_MUSICAS || []).filter(function (x) { return x.i || x.o; });
     var ROUNDS = 10;
     var NIGHT_MS = 12 * 60 * 60 * 1000;   // "mesma noite": não repete por 12 horas
     var played = {};
@@ -126,7 +126,7 @@
     function loadRound(tries) {
         var song = pickSong();
         var variant = V;
-        findAudio(song).then(function (found) {
+        audioById(song).then(function (found) {
             if (V !== variant) return;
             if (!found) {
                 if (tries < 6) { loadRound(tries + 1); return; }
@@ -437,6 +437,7 @@
     // O título tem que bater de verdade (não só "conter"): "Você" não pode casar com qualquer
     // música que tenha "você" no nome. Vale o título inteiro ou um pedaço entre parênteses ou após " - ".
     function titleOk(trackTitle, wanted) {
+        if (/ \/ |medley|pot-?pourri/i.test(trackTitle || '')) return false;   // várias músicas juntas
         var parts = [trackTitle].concat(String(trackTitle || '').split(/[()\[\]]| - | – /));
         return parts.some(function (p) {
             var n = norm(p);
@@ -497,6 +498,43 @@
     }
 
     window.KaraokeFindAudio = findAudio;
+
+    // Cada música da lista guarda o número da faixa certa no Deezer, conferido uma vez
+    // (i = versão sem voz do cantor certo, o = gravação original). O jogo pede essa faixa
+    // direto, sem buscar na hora, então não toca música de outro artista.
+    function deezerTrack(id) {
+        if (typeof window.__deezerTrackStub === 'function') return Promise.resolve(window.__deezerTrackStub(id));
+        return new Promise(function (resolve) {
+            var cb = 'dzt' + Date.now().toString(36) + Math.floor(Math.random() * 1e6);
+            var tag = document.createElement('script');
+            var timer = setTimeout(function () { done(null); }, 8000);
+            function done(data) {
+                clearTimeout(timer);
+                try { delete window[cb]; } catch (e) { window[cb] = undefined; }
+                tag.remove();
+                resolve(data && data.id && !data.error ? data : null);
+            }
+            window[cb] = done;
+            tag.onerror = function () { done(null); };
+            tag.src = 'https://api.deezer.com/track/' + encodeURIComponent(id) + '?output=jsonp&callback=' + cb;
+            document.head.appendChild(tag);
+        });
+    }
+
+    function audioById(song) {
+        var playId = song.i || song.o;
+        if (!playId) return Promise.resolve(null);
+        return Promise.all([
+            deezerTrack(playId),
+            song.i && song.o ? deezerTrack(song.o) : Promise.resolve(null)
+        ]).then(function (res) {
+            var play = res[0];
+            if (!play || !play.preview) return null;
+            var coverFrom = res[1] || play;
+            var al = coverFrom.album || {};
+            return { preview: play.preview, instrumental: !!song.i, cover: al.cover_xl || al.cover_big || al.cover_medium || null };
+        });
+    }
 
     function shuffle(a) {
         for (var i = a.length - 1; i > 0; i--) {
