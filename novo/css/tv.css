@@ -830,3 +830,13 @@ body.alt-mode .screen-col { grid-template-rows: minmax(0, 1fr); }
 .duel-result-item:hover, .duel-chip:hover { border-color: var(--gold); }
 .duel-note { color: var(--text-soft); font-size: 0.95rem; }
 .duel-stage.setup .duel-count { font-size: 0.95rem; color: var(--text-soft); }
+
+/* Botão de play pequeno no canto: não cobre o vídeo nem o "Pular anúncio" do YouTube */
+.play-overlay {
+    inset: 1rem auto auto 1rem; padding: 0.5rem 1.1rem 0.5rem 0.5rem; gap: 0.7rem;
+    flex-direction: row; border-radius: 999px; pointer-events: none;
+    background: rgba(11, 4, 32, 0.82); border: 0.12rem solid rgba(255, 200, 61, 0.6);
+    max-width: calc(100% - 2rem);
+}
+.play-overlay .play-btn { pointer-events: auto; width: 3.4rem; height: 3.4rem; font-size: 1.4rem; flex: none; box-shadow: 0 0.2rem 0 #9a4a00, 0 0 1.4rem rgba(255, 200, 61, 0.6); }
+.play-overlay p { font-size: 1.05rem; text-align: left; }

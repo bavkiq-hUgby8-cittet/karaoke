@@ -47,6 +47,13 @@
         document.getElementById('btnSkip').addEventListener('click', skipSinger);
         document.getElementById('btnReset').addEventListener('click', resetAll);
         document.getElementById('playOverlayBtn').addEventListener('click', playVideo);
+        // Clique direto no vídeo (no anúncio ou no play do YouTube): some o nosso aviso.
+        window.addEventListener('blur', function () {
+            setTimeout(function () {
+                var el = document.activeElement;
+                if (el && el.tagName === 'IFRAME') hidePlayOverlay();
+            }, 0);
+        });
         document.getElementById('copyLink').addEventListener('click', copyLink);
         document.getElementById('btnStage').addEventListener('click', toggleStage);
         window.addEventListener('resize', fitFrame);
