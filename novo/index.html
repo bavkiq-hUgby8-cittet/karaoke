@@ -10,7 +10,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Outfit:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="css/tv.css?v=20261219d">
+    <link rel="stylesheet" href="css/tv.css?v=20261219e">
 </head>
 <body>
     <!-- Fundo de palco: luzes, brilho e partículas (desenhado aqui mesmo, sem imagem externa) -->
@@ -80,7 +80,7 @@
                         </div>
                         <div class="intro-card" id="introCard" aria-live="polite" hidden>
                             <div class="intro-spot"></div>
-                            <p class="eyebrow">Agora no palco</p>
+                            <p class="eyebrow" id="introEyebrow">Agora no palco</p>
                             <div class="intro-avatar" id="introAvatar">🎤</div>
                             <div class="intro-name" id="introName"></div>
                             <div class="intro-song" id="introSong"></div>
@@ -125,6 +125,17 @@
                             </div>
                             <div class="duel-votebar" id="duelVoteBar" hidden><div id="duelBarA"></div></div>
                             <div class="duel-song" id="duelSong"></div>
+                            <div class="duel-setup" id="duelSetup" hidden>
+                                <div class="duel-people" id="duelPeople"></div>
+                                <div class="duel-songpick">
+                                    <form class="duel-search" id="duelSearchForm">
+                                        <input id="duelSearchInput" type="search" placeholder="Buscar a música do duelo..." autocomplete="off" aria-label="Buscar a música do duelo">
+                                        <button class="ctrl-btn" type="submit">🔍</button>
+                                    </form>
+                                    <button class="ctrl-btn" id="duelSurpriseBtn" type="button">🎲 Música surpresa</button>
+                                </div>
+                                <div class="duel-results" id="duelResults"></div>
+                            </div>
                             <div class="duel-result" id="duelResult" hidden></div>
                             <div class="duel-count" id="duelCount"></div>
                         </div>
@@ -213,7 +224,7 @@
                 </div>
             </div>
             <div class="voting-panel">
-                <div class="voting-alert">Vote no celular!</div>
+                <div class="voting-alert" id="votingAlert">Vote no celular!</div>
                 <div class="voting-singer-name" id="votingSinger">–</div>
                 <div class="voting-song-name" id="votingSong"></div>
                 <div class="ring-wrap">
@@ -240,7 +251,7 @@
             </div>
             <div class="mode-grid">
                 <button class="mode-card m-karaoke" type="button" data-mode="karaoke"><span class="m-ic">🎤</span><b>Karaokê</b><small>Cada um pede a sua música, a plateia aplaude e dá estrelas.</small></button>
-                <button class="mode-card m-duel" type="button" data-mode="duel"><span class="m-ic">⚔️</span><b>Duelo</b><small>A TV sorteia uma dupla e a música. Cantam revezando e a plateia escolhe quem ganhou.</small></button>
+                <button class="mode-card m-duel" type="button" data-mode="duel"><span class="m-ic">⚔️</span><b>Duelo</b><small>Escolham a dupla e a música, ou deixem a TV sortear. Cantam revezando e a plateia escolhe quem ganhou.</small></button>
                 <button class="mode-card m-quiz" type="button" data-mode="quiz"><span class="m-ic">🎵</span><b>Qual é a Música</b><small>Toca o instrumental e todo mundo adivinha no celular.</small></button>
                 <button class="mode-card m-artist" type="button" data-mode="artist"><span class="m-ic">🎙️</span><b>Quem Canta Essa</b><small>Toca um trecho e a pergunta é: quem é o cantor?</small></button>
                 <button class="mode-card m-hum" type="button" data-mode="hum"><span class="m-ic">🎶</span><b>Cantarola</b><small>Um celular mostra a música em segredo. A pessoa cantarola e os outros adivinham.</small></button>
@@ -251,7 +262,7 @@
     <div class="result-overlay" id="resultOverlay" aria-live="polite" hidden>
         <canvas class="confetti" id="confetti"></canvas>
         <div class="result-card">
-            <p class="eyebrow">Que performance!</p>
+            <p class="eyebrow" id="resultEyebrow">Que performance!</p>
             <div class="result-avatar" id="resultAvatar">🎤</div>
             <div class="result-name" id="resultName"></div>
             <div class="result-song" id="resultSong"></div>
@@ -266,12 +277,12 @@
     <script src="https://www.gstatic.com/firebasejs/12.6.0/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/12.6.0/firebase-database-compat.js"></script>
     <script src="vendor/qrcode.min.js"></script>
-    <script src="js/config.js?v=20261219d"></script>
-    <script src="js/util.js?v=20261219d"></script>
-    <script src="js/musicas.js?v=20261219d"></script>
-    <script src="js/tv.js?v=20261219d"></script>
-    <script src="js/modes.js?v=20261219d"></script>
-    <script src="js/quiz-tv.js?v=20261219d"></script>
-    <script src="js/duel-tv.js?v=20261219d"></script>
+    <script src="js/config.js?v=20261219e"></script>
+    <script src="js/util.js?v=20261219e"></script>
+    <script src="js/musicas.js?v=20261219e"></script>
+    <script src="js/tv.js?v=20261219e"></script>
+    <script src="js/modes.js?v=20261219e"></script>
+    <script src="js/quiz-tv.js?v=20261219e"></script>
+    <script src="js/duel-tv.js?v=20261219e"></script>
 </body>
 </html>

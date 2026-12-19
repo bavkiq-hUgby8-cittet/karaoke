@@ -12,8 +12,8 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Outfit:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="css/player.css?v=20261219d">
-    <link rel="stylesheet" href="css/player-theme.css?v=20261219d">
+    <link rel="stylesheet" href="css/player.css?v=20261219e">
+    <link rel="stylesheet" href="css/player-theme.css?v=20261219e">
 </head>
 <body>
     <div class="container">
@@ -49,6 +49,16 @@
                 <div class="user-status" id="userStatus">Assistindo</div>
             </div>
 
+            <div class="card invite-card" id="inviteCard" hidden>
+                <h2 id="inviteTitle">⚔️ Convite para duelo</h2>
+                <p class="invite-text" id="inviteText"></p>
+                <p class="d-song" id="inviteSong"></p>
+                <div class="invite-btns" id="inviteBtns">
+                    <button class="quiz-btn q2" id="inviteAccept" type="button">Aceitar o duelo</button>
+                    <button class="link-btn" id="inviteDecline" type="button">Agora não</button>
+                </div>
+            </div>
+
             <div class="card" id="currentSingerCard">
                 <h2>🎙️ No palco</h2>
                 <div id="currentSinger"></div>
@@ -80,6 +90,17 @@
                 </div>
                 <p class="d-song" id="dSong"></p>
                 <p class="d-text" id="dText"></p>
+                <div class="d-setup" id="dSetup" hidden>
+                    <div class="d-people" id="dPeople"></div>
+                    <div class="d-songbox" id="dSongBox" hidden>
+                        <form class="search-box" id="dSearchForm">
+                            <input id="dSearchInput" type="search" placeholder="Música do duelo..." enterkeyhint="search" autocomplete="off" aria-label="Música do duelo">
+                            <button type="submit" aria-label="Buscar">🔍</button>
+                        </form>
+                        <div class="d-results" id="dResults"></div>
+                        <button class="action-btn d-surprise" id="dSurprise" type="button">🎲 Música surpresa</button>
+                    </div>
+                </div>
                 <div class="d-vote" id="dVoteBtns" hidden>
                     <button class="quiz-btn q0" id="dVoteA" type="button">A</button>
                     <button class="quiz-btn q1" id="dVoteB" type="button">B</button>
@@ -129,8 +150,19 @@
                     <button class="vote-star" type="button" data-value="5" aria-label="5 estrelas">⭐</button>
                 </div>
                 <button class="vote-btn" id="voteBtn" type="button" disabled>Toque nas estrelas</button>
+                <div class="d-vote" id="voteDuelBtns" hidden>
+                    <button class="quiz-btn q0" id="voteDuelA" type="button">A</button>
+                    <button class="quiz-btn q1" id="voteDuelB" type="button">B</button>
+                </div>
             </div>
 
+
+            <div class="card duel-invite-card" id="duelInviteCard" hidden>
+                <h2>⚔️ Cantar em duelo?</h2>
+                <p class="invite-text" id="duelInviteText">Chame alguém da sala para dividir a sua música. A pessoa aceita no celular dela.</p>
+                <div class="d-people" id="duelInvitePeople"></div>
+                <button class="link-btn" id="undoDuelBtn" type="button" hidden>Desfazer o duelo</button>
+            </div>
 
             <div class="card">
                 <h2>📋 Fila</h2>
@@ -233,8 +265,8 @@
     <script src="https://www.gstatic.com/firebasejs/12.6.0/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/12.6.0/firebase-database-compat.js"></script>
     <script src="vendor/html2canvas.min.js"></script>
-    <script src="js/config.js?v=20261219d"></script>
-    <script src="js/util.js?v=20261219d"></script>
-    <script src="js/player.js?v=20261219d"></script>
+    <script src="js/config.js?v=20261219e"></script>
+    <script src="js/util.js?v=20261219e"></script>
+    <script src="js/player.js?v=20261219e"></script>
 </body>
 </html>

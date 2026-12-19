@@ -417,6 +417,69 @@
         document.getElementById('applauseFill').style.width = Math.round(100 * Math.min(1, applauseTotal / applauseTarget())) + '%';
     }
 
+    // ---------- Duelo pedido no Karaokê normal (convite aceito no celular) ----------
+    var DUEL_TURN_SECONDS = 20;
+    var qd = { itemId: null, turn: 'a', elapsed: 0, last: 0, timer: null };
+
+    function isDuelItem(item) {
+        return !!(item && item.partner && item.partner.id && item.partnerStatus === 'accepted');
+    }
+
+    function duelLabel(item) {
+        return (item.name || 'Sem nome') + ' ⚔️ ' + (item.partner.name || 'Alguém');
+    }
+
+    function syncQueueDuel() {
+        var want = isDuelItem(currentSinger) && hasPlayed && !quizOn();
+        if (!want) { stopQueueDuel(); return; }
+        if (qd.itemId === currentSinger.id && qd.timer) return;
+        qd.itemId = currentSinger.id;
+        qd.turn = 'a';
+        qd.elapsed = 0;
+        qd.last = Date.now();
+        gameRef.child('queue/' + qd.itemId + '/turn').set('a');
+        renderQueueDuelBanner();
+        document.getElementById('duelBanner').hidden = false;
+        clearInterval(qd.timer);
+        qd.timer = setInterval(function () {
+            var now = Date.now();
+            if (isPlaying) qd.elapsed += (now - qd.last) / 1000;
+            qd.last = now;
+            var left = Math.max(0, DUEL_TURN_SECONDS - qd.elapsed);
+            document.getElementById('duelTurnFill').style.width = (100 * left / DUEL_TURN_SECONDS) + '%';
+            if (left <= 0) swapQueueDuel();
+        }, 200);
+    }
+
+    function swapQueueDuel() {
+        if (!qd.timer || !currentSinger) return;
+        qd.turn = qd.turn === 'a' ? 'b' : 'a';
+        qd.elapsed = 0;
+        gameRef.child('queue/' + qd.itemId + '/turn').set(qd.turn);
+        renderQueueDuelBanner();
+    }
+
+    function renderQueueDuelBanner() {
+        var item = currentSinger;
+        if (!item || !isDuelItem(item)) return;
+        var sides = { a: { name: item.name, photo: item.photo }, b: item.partner };
+        ['a', 'b'].forEach(function (k) {
+            var side = document.getElementById('duelSide' + k.toUpperCase());
+            fillAvatar(side.querySelector('.d-av'), sides[k].photo);
+            side.querySelector('.d-name').textContent = sides[k].name || '';
+            side.classList.toggle('turn', qd.turn === k);
+        });
+        document.getElementById('duelTurnText').textContent = 'Vez de ' + (sides[qd.turn].name || '');
+    }
+
+    function stopQueueDuel() {
+        if (!qd.timer && !qd.itemId) return;
+        clearInterval(qd.timer);
+        qd.timer = null;
+        qd.itemId = null;
+        if (!quizOn()) document.getElementById('duelBanner').hidden = true;
+    }
+
     function renderQueue(queue) {
         var items = Object.keys(queue).map(function (id) {
             return Object.assign({ id: id }, queue[id]);
@@ -461,6 +524,8 @@
         currentSinger = first;
         renderSinger(first);
         updateApplauseMeter();
+        if (singerChanged) stopQueueDuel();
+        syncQueueDuel();
 
         if (first.videoId && first.videoId !== loadedVideoId) whenStageFree(function () {
             if (currentSinger && currentSinger.id === first.id) loadVideo(first.videoId);
@@ -543,10 +608,10 @@
         info.className = 'singer-info';
         var label = document.createElement('div');
         label.className = 'label';
-        label.textContent = 'Ao vivo no palco';
+        label.textContent = isDuelItem(item) ? '⚔️ Duelo no palco' : 'Ao vivo no palco';
         var name = document.createElement('div');
         name.className = 'name';
-        name.textContent = item.name || 'Sem nome';
+        name.textContent = isDuelItem(item) ? duelLabel(item) : (item.name || 'Sem nome');
         var song = document.createElement('div');
         song.className = 'song';
         song.textContent = U.decodeHtml(item.song || 'Escolhendo a música...');
@@ -570,7 +635,8 @@
         }
         var card = document.getElementById('introCard');
         fillAvatar(document.getElementById('introAvatar'), item.photo);
-        document.getElementById('introName').textContent = item.name || 'Sem nome';
+        document.getElementById('introName').textContent = isDuelItem(item) ? duelLabel(item) : (item.name || 'Sem nome');
+        document.getElementById('introEyebrow').textContent = isDuelItem(item) ? 'Duelo no palco' : 'Agora no palco';
         document.getElementById('introSong').textContent = U.decodeHtml(item.song || '');
         card.classList.remove('out');
         card.hidden = false;
@@ -619,6 +685,7 @@
     }
 
     function clearStage() {
+        stopQueueDuel();
         currentSinger = null;
         loadedVideoId = null;
         wantedVideoId = null;
@@ -808,6 +875,7 @@
         if (event.data === YT.PlayerState.PLAYING) {
             hasPlayed = true;
             setPlaying(true);
+            syncQueueDuel();
             setVoteAttention(false);
             hidePlayOverlay();
             hideVideoError();
@@ -818,6 +886,7 @@
             if (currentSinger) setVoteAttention(true);
             hidePlayOverlay();
             if (quizOn()) { window.KaraokeModes.videoEnded(); return; }
+            stopQueueDuel();
             if (currentSinger && !votingActive && !endingVote) startVoting();
         }
     }
@@ -940,6 +1009,10 @@
                 singerSong: U.decodeHtml(singer.song || ''),
                 applause: cappedApplause(applauseBy, U.playerKey(singer)),
                 audience: audienceSize(),
+                duel: isDuelItem(singer) || null,
+                partnerId: isDuelItem(singer) ? singer.partner.id : null,
+                partnerName: isDuelItem(singer) ? (singer.partner.name || 'Alguém') : null,
+                partnerPhoto: isDuelItem(singer) ? (U.safeDataImage(singer.partner.photo) || null) : null,
                 active: true,
                 startTime: firebase.database.ServerValue.TIMESTAMP
             };
@@ -962,17 +1035,36 @@
         }).filter(function (n) { return !isNaN(n); });
         var count = values.length;
         var avg = count ? values.reduce(function (a, b) { return a + b; }, 0) / count : 0;
-        document.getElementById('statVotes').textContent = String(count);
-        document.getElementById('statAvg').textContent = count ? avg.toFixed(1) : '–';
+        if (voting.duel) {
+            var t = duelTally(voting);
+            document.getElementById('statVotes').textContent = String(t.a + t.b);
+            document.getElementById('statAvg').textContent = t.a + ' x ' + t.b;
+        } else {
+            document.getElementById('statVotes').textContent = String(count);
+            document.getElementById('statAvg').textContent = count ? avg.toFixed(1) : '–';
+        }
+        document.querySelector('#statAvg + .label').textContent = voting.duel ? '⚔️ A x B' : '⭐ Média';
         document.getElementById('statApplause').textContent = String(voting.applause || 0);
         if (!overlayOpen && voting.startTime) openVotingOverlay(voting);
+    }
+
+    function duelTally(voting) {
+        var t = { a: 0, b: 0 };
+        Object.keys(voting.votes || {}).forEach(function (k) {
+            if (k === voting.playerId || k === voting.partnerId) return;
+            if (voting.votes[k] === 'a' || voting.votes[k] === 'b') t[voting.votes[k]] += 1;
+        });
+        return t;
     }
 
     function openVotingOverlay(voting) {
         overlayOpen = true;
         endingVote = false;
         document.getElementById('votingOverlay').classList.add('show');
-        document.getElementById('votingSinger').textContent = voting.singerName || '';
+        document.getElementById('votingAlert').textContent = voting.duel ? 'Quem cantou melhor? Vote A ou B no celular!' : 'Vote no celular!';
+        document.getElementById('votingSinger').textContent = voting.duel
+            ? 'A · ' + (voting.singerName || '') + ' ⚔️ B · ' + (voting.partnerName || '')
+            : (voting.singerName || '');
         document.getElementById('votingSong').textContent = U.decodeHtml(voting.singerSong || '');
         startSlideshow();
 
@@ -1051,6 +1143,7 @@
         }).then(function (res) {
             if (!res.committed || !closed) return null;
             var voting = closed;
+            if (voting.duel) return finishQueueDuel(voting);
             var values = Object.keys(voting.votes || {}).map(function (key) {
                 return Number(voting.votes[key]);
             }).filter(function (n) { return !isNaN(n); });
@@ -1093,6 +1186,46 @@
             loadedVideoId = null;
             setTimeout(closeVotingOverlay, 1600);
         });
+    }
+
+    function finishQueueDuel(voting) {
+        var t = duelTally(voting);
+        var winner = t.a === t.b ? 'tie' : (t.a > t.b ? 'a' : 'b');
+        var sides = {
+            a: { name: voting.singerName || 'Cantor', photo: U.safeDataImage(voting.singerPhoto) || null },
+            b: { name: voting.partnerName || 'Alguém', photo: U.safeDataImage(voting.partnerPhoto) || null }
+        };
+        var pts = winner === 'tie' ? { a: 70, b: 70 } : (winner === 'a' ? { a: 100, b: 40 } : { a: 40, b: 100 });
+        var updates = {};
+        updates.lastResult = {
+            duel: true,
+            winner: winner,
+            a: sides.a,
+            b: sides.b,
+            votesA: t.a,
+            votesB: t.b,
+            pointsA: pts.a,
+            pointsB: pts.b,
+            singerName: winner === 'tie' ? 'Empate!' : sides[winner].name,
+            singerPhoto: winner === 'tie' ? null : sides[winner].photo,
+            singerSong: voting.singerSong || '',
+            applause: Number(voting.applause) || 0,
+            voteCount: t.a + t.b,
+            totalScore: winner === 'tie' ? 70 : 100,
+            finishedAt: Date.now()
+        };
+        updates.applause = 0;
+        updates.applauseBy = null;
+        updates.photos = null;
+        if (voting.singerId) updates['queue/' + voting.singerId] = null;
+        var writes = [gameRef.update(updates)];
+        ['a', 'b'].forEach(function (k) {
+            var name = sides[k].name;
+            writes.push(gameRef.child('scores/' + U.scoreKey(name)).transaction(function (current) {
+                return KaraokeScore.bestOf(current, name, pts[k]);
+            }));
+        });
+        return Promise.all(writes);
     }
 
     function closeVotingOverlay() {
@@ -1150,13 +1283,24 @@
             if (i > Math.round(avg)) st.className = 'off';
             stars.appendChild(st);
         }
+        document.getElementById('resultEyebrow').textContent = result.duel ? '⚔️ Resultado do duelo' : 'Que performance!';
+        if (result.duel) {
+            stars.replaceChildren();
+            document.getElementById('resultName').textContent = result.winner === 'tie' ? 'Empate!' : (result.singerName || '') + ' venceu!';
+            if (result.winner === 'tie') fillAvatar(document.getElementById('resultAvatar'), null, '🤝');
+        }
         var votes = Number(result.voteCount) || 0;
-        var detail = votes
+        var detail = result.duel
+            ? '⚔️ ' + ((result.a && result.a.name) || '') + ' ' + (Number(result.votesA) || 0) + ' x ' + (Number(result.votesB) || 0) + ' ' + ((result.b && result.b.name) || '') +
+              (result.winner === 'tie' ? '  ·  os dois levam 70 pts' : '  ·  vencedor 100 pts, quem perdeu 40')
+            : votes
             ? '⭐ ' + votes + (votes === 1 ? ' voto' : ' votos') + ', média ' + avg.toFixed(1).replace('.', ',')
             : '⭐ sem votos';
-        if (typeof result.voteScore === 'number') detail += ' = ' + result.voteScore + ' pts';
-        detail += '  ·  👏 ' + (Number(result.applause) || 0) + ' aplausos';
-        if (typeof result.applauseScore === 'number') detail += ' = ' + result.applauseScore + ' pts';
+        if (!result.duel) {
+            if (typeof result.voteScore === 'number') detail += ' = ' + result.voteScore + ' pts';
+            detail += '  ·  👏 ' + (Number(result.applause) || 0) + ' aplausos';
+            if (typeof result.applauseScore === 'number') detail += ' = ' + result.applauseScore + ' pts';
+        }
         document.getElementById('resultDetail').textContent = detail;
         overlay.classList.remove('out');
         overlay.hidden = false;

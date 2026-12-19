@@ -164,3 +164,22 @@ body.quiz-mode #votingCard { display: none !important; }
 .d-vote { display: grid; gap: 10px; margin-top: 12px; }
 .d-vote .quiz-btn { justify-content: center; text-align: center; font-size: 1.15em; }
 body.quiz-mode .dock { display: none; }
+
+/* Duelo: convites e montagem */
+[hidden] { display: none !important; }
+.invite-card { border: 2px solid var(--gold); box-shadow: 0 0 30px rgba(255, 200, 61, 0.35); text-align: center; }
+.invite-card h2 { justify-content: center; }
+.invite-text { font-weight: 700; margin: 4px 0 6px; }
+.invite-btns { display: grid; gap: 8px; margin-top: 10px; }
+.invite-btns .quiz-btn { justify-content: center; text-align: center; font-size: 1.1em; }
+.duel-invite-card h2 { font-size: 1.2em; }
+.d-setup { margin-top: 10px; text-align: left; }
+.d-people { display: grid; gap: 8px; margin-top: 8px; }
+.d-person { display: flex; align-items: center; gap: 10px; padding: 8px; border-radius: 14px; background: rgba(255, 255, 255, 0.06); }
+.d-av.small { width: 40px; height: 40px; font-size: 18px; flex: none; }
+.d-pname { flex: 1; min-width: 0; font-weight: 800; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.d-pbtn { padding: 8px 14px; border-radius: 999px; border: 0; font-weight: 800; color: #1a0640; background: linear-gradient(180deg, #ffe08a, var(--gold)); }
+.d-pbtn:disabled { opacity: 0.5; }
+.d-songbox { margin-top: 10px; }
+.d-results { display: grid; gap: 8px; margin: 8px 0; }
+.d-surprise { width: 100%; }
