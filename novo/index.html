@@ -45,6 +45,7 @@
             <div class="brand">
                 <img src="assets/logo.svg" alt="" class="brand-logo" width="48" height="48">
                 <h1 class="brand-title"><span>Karaokê</span></h1>
+                <span class="mode-chip" id="modeChip" hidden>🎵 Qual é a Música</span>
             </div>
             <div class="chips">
                 <div class="chip status"><i class="status-dot" id="statusDot"></i><span id="statusText">Conectando...</span></div>
@@ -83,6 +84,31 @@
                             <div class="intro-avatar" id="introAvatar">🎤</div>
                             <div class="intro-name" id="introName"></div>
                             <div class="intro-song" id="introSong"></div>
+                        </div>
+                        <div class="quiz-stage" id="quizStage" hidden>
+                            <div class="quiz-top">
+                                <span class="quiz-round" id="quizRound">Rodada 1 de 10</span>
+                                <span class="quiz-tag" id="quizTag" hidden></span>
+                            </div>
+                            <div class="quiz-body">
+                                <div class="vinyl-wrap">
+                                    <div class="vinyl" id="quizVinyl"><div class="vinyl-label" id="quizLabel"><img id="quizCover" alt="" hidden><span id="quizNote">♪</span></div></div>
+                                    <div class="eq" id="quizEq" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+                                </div>
+                                <div class="quiz-side">
+                                    <h2 class="quiz-q" id="quizQuestion">Qual é a música?</h2>
+                                    <ol class="quiz-options" id="quizOptions"></ol>
+                                    <div class="quiz-reveal" id="quizReveal" hidden>
+                                        <div class="quiz-answer" id="quizAnswer"></div>
+                                        <div class="quiz-artist" id="quizArtist"></div>
+                                        <div class="quiz-winners" id="quizWinners"></div>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="quiz-bottom">
+                                <div class="quiz-timer"><div class="quiz-timer-fill" id="quizTimerFill"></div></div>
+                                <span class="quiz-answered" id="quizAnswered">0 respostas</span>
+                            </div>
                         </div>
                         <div class="reactions-overlay" id="reactionsOverlay" aria-hidden="true"></div>
                         <div class="mini-qr" id="miniQr" aria-hidden="true"><img id="qrMini" alt="" width="120" height="120"><span>Entre pelo celular</span></div>
@@ -123,13 +149,18 @@
         </main>
 
         <div class="controls" id="controls" role="toolbar" aria-label="Controles da TV">
-            <div class="ctrl-group">
+            <div class="ctrl-group karaoke-only">
                 <button class="ctrl-btn btn-play" id="btnPlay" type="button" aria-pressed="false" title="Tocar / pausar (Espaço)"><span class="ic" aria-hidden="true">▶</span><span class="lbl">Tocar</span></button>
                 <button class="ctrl-btn btn-vote" id="btnVote" type="button" title="Abrir votação (V)"><span class="ic" aria-hidden="true">⭐</span><span class="lbl">Votar</span></button>
                 <button class="ctrl-btn btn-skip" id="btnSkip" type="button" title="Pular cantor (N)"><span class="ic" aria-hidden="true">⏭</span><span class="lbl">Pular</span></button>
             </div>
-            <p class="ctrl-hint" aria-hidden="true"><kbd>Espaço</kbd> tocar · <kbd>V</kbd> votar · <kbd>N</kbd> pular · <kbd>P</kbd> palco · <kbd>F</kbd> tela cheia</p>
+            <div class="ctrl-group quiz-only">
+                <button class="ctrl-btn btn-play" id="btnQuizNext" type="button" title="Próxima música (N)"><span class="ic" aria-hidden="true">⏭</span><span class="lbl">Próxima música</span></button>
+                <button class="ctrl-btn btn-vote" id="btnQuizReveal" type="button" title="Mostrar a resposta agora (V)"><span class="ic" aria-hidden="true">👀</span><span class="lbl">Revelar</span></button>
+            </div>
+            <p class="ctrl-hint" aria-hidden="true"><kbd>Espaço</kbd> tocar · <kbd>V</kbd> votar · <kbd>N</kbd> pular · <kbd>M</kbd> trocar jogo · <kbd>F</kbd> tela cheia</p>
             <div class="ctrl-group">
+                <button class="ctrl-btn btn-mode" id="btnMode" type="button" title="Trocar de jogo (M)"><span class="ic" aria-hidden="true">🎵</span><span class="lbl">Qual é a Música</span></button>
                 <button class="ctrl-btn btn-stage" id="btnStage" type="button" aria-pressed="false" title="Vídeo grande, sem a coluna da direita (P)"><span class="ic" aria-hidden="true">🎬</span><span class="lbl">Vídeo grande</span></button>
                 <button class="ctrl-btn btn-fs" id="btnFullscreen" type="button" aria-pressed="false" title="Tela cheia (F)"><span class="ic" aria-hidden="true">⛶</span><span class="lbl">Tela cheia</span></button>
                 <button class="ctrl-btn btn-reset" id="btnReset" type="button" title="Apaga fila, placar e votação desta sala"><span class="ic" aria-hidden="true">🗑</span><span class="lbl">Reset</span></button>
@@ -203,6 +234,8 @@
     <script src="vendor/qrcode.min.js"></script>
     <script src="js/config.js"></script>
     <script src="js/util.js"></script>
+    <script src="js/musicas.js"></script>
     <script src="js/tv.js"></script>
+    <script src="js/quiz-tv.js"></script>
 </body>
 </html>

@@ -23,6 +23,10 @@
     var wasMyTurn = false;
     var toastTimer = null;
     var lastResultSeen = '';
+    var TAP_CAP = (window.KaraokeScore && KaraokeScore.TAP_CAP) || 30;
+    var capWarned = false;
+    var quizMode = false;
+    var quizState = { id: null, answered: false, choice: -1, seenAt: 0, timer: null, last: null };
 
     document.addEventListener('DOMContentLoaded', init);
     window.addEventListener('pagehide', stopCameras);
@@ -156,6 +160,9 @@
         gameRef.child('scores').on('value', function (snap) { renderScores(snap.val()); }, onErr);
         gameRef.child('voting').on('value', function (snap) { handleVoting(snap.val()); }, onErr);
         gameRef.child('lastResult').on('value', function (snap) { checkMyResult(snap.val()); }, onErr);
+        gameRef.child('mode').on('value', function (snap) { setQuizMode(snap.val() === 'quiz'); }, onErr);
+        gameRef.child('quiz').on('value', function (snap) { handleQuiz(snap.val()); }, onErr);
+        document.getElementById('qSingBtn').addEventListener('click', singQuizSong);
         var ref = gameRef.child('participants/' + player.id);
         ref.set({ name: player.name, timestamp: firebase.database.ServerValue.TIMESTAMP });
         ref.onDisconnect().remove();
@@ -352,18 +359,32 @@
 
     function sendApplause() {
         if (!currentSingerId || player.isMyTurn) return;
+        if (myApplause >= TAP_CAP) {
+            if (!capWarned) {
+                capWarned = true;
+                showToast('Você já deu os 30 aplausos! Agora mande emojis 😉', 'success');
+            }
+            return;
+        }
+        myApplause += 1;
         gameRef.child('applause').transaction(function (current) {
             return (current || 0) + 1;
         });
+        gameRef.child('applauseBy/' + player.id).set(myApplause);
         gameRef.child('reactions').push({
             type: 'clap',
             name: player.name,
             photo: player.photo || null,
             timestamp: Date.now()
         });
-        myApplause += 1;
-        document.getElementById('myApplause').textContent = String(myApplause);
+        updateMyApplause();
         if (navigator.vibrate) navigator.vibrate(20);
+    }
+
+    function updateMyApplause() {
+        document.getElementById('myApplause').textContent = String(myApplause);
+        document.getElementById('myClapFill').style.width = Math.round(100 * Math.min(1, myApplause / TAP_CAP)) + '%';
+        document.getElementById('applauseBtn').classList.toggle('maxed', myApplause >= TAP_CAP);
     }
 
     function sendEmoji(emoji) {
@@ -616,7 +637,8 @@
         var first = items[0];
         if (currentSingerId !== first.id) {
             myApplause = 0;
-            document.getElementById('myApplause').textContent = '0';
+            capWarned = false;
+            updateMyApplause();
         }
         currentSingerId = first.id;
         var card = document.createElement('div');
@@ -684,6 +706,12 @@
     function updateButtons() {
         var joinBtn = document.getElementById('joinQueueBtn');
         var leaveBtn = document.getElementById('leaveQueueBtn');
+        var info = document.getElementById('dockInfo');
+        var status = document.getElementById('userStatus').textContent;
+        if (player.isMyTurn) info.textContent = '🎤 É a sua vez! Olhe para a TV.';
+        else if (player.inQueue) info.textContent = 'Você está na fila: ' + status.replace('#', '') + '. A TV avisa a sua vez.';
+        else info.textContent = 'Escolha uma música e entre na fila';
+        document.getElementById('dock').classList.toggle('turn', player.isMyTurn);
         if (player.isMyTurn) {
             joinBtn.hidden = true;
             leaveBtn.hidden = true;
@@ -794,7 +822,8 @@
         document.getElementById('shareSong').textContent = U.decodeHtml(result.singerSong || '');
         var applause = Number(result.applause) || 0;
         document.getElementById('shareApplauseCount').textContent = String(applause);
-        document.getElementById('shareApplauseFill').style.width = Math.min(100, (applause / 500) * 100) + '%';
+        var fill = typeof result.applauseScore === 'number' ? result.applauseScore / 30 : applause / 500;
+        document.getElementById('shareApplauseFill').style.width = Math.round(Math.min(1, fill) * 100) + '%';
 
         var avg = parseFloat(result.voteAvg);
         if (isNaN(avg)) avg = 0;
@@ -864,6 +893,161 @@
         }
     }
 
+    // ---------- Qual é a Música no celular ----------
+    function setQuizMode(on) {
+        quizMode = !!on;
+        document.body.classList.toggle('quiz-mode', quizMode);
+        if (!quizMode) document.getElementById('quizCard').hidden = true;
+    }
+
+    function handleQuiz(q) {
+        var card = document.getElementById('quizCard');
+        if (!q || !quizMode) {
+            card.hidden = true;
+            clearInterval(quizState.timer);
+            return;
+        }
+        card.hidden = false;
+        quizState.last = q;
+        var opts = document.getElementById('qOptions');
+        var result = document.getElementById('qResult');
+        var sing = document.getElementById('qSingBtn');
+        var hint = document.getElementById('qHint');
+        document.getElementById('qRound').textContent = q.phase === 'end' ? 'Fim de jogo' : 'Rodada ' + (q.round || 1) + ' de ' + (q.total || 10);
+        if (q.phase === 'end') {
+            clearInterval(quizState.timer);
+            document.getElementById('qTimer').textContent = '';
+            document.getElementById('qTitle').textContent = '🏆 Quem conhece mais música?';
+            hint.textContent = 'Veja o pódio na TV.';
+            opts.replaceChildren();
+            (q.top || []).forEach(function (row, i) {
+                var d = document.createElement('div');
+                d.className = 'quiz-final';
+                d.textContent = ['🥇', '🥈', '🥉'][i] + ' ' + row.name + ' · ' + row.points + ' pts';
+                opts.appendChild(d);
+            });
+            result.hidden = true;
+            sing.hidden = true;
+            return;
+        }
+        if (q.id !== quizState.id) {
+            quizState.id = q.id;
+            quizState.answered = false;
+            quizState.choice = -1;
+            quizState.seenAt = Date.now();
+            result.hidden = true;
+            sing.hidden = true;
+            document.getElementById('qTitle').textContent = '🎵 Qual é a música?';
+            hint.textContent = 'Ouça na TV e toque na resposta. Quanto mais rápido, mais pontos.';
+            opts.replaceChildren();
+            (q.options || []).forEach(function (label, i) {
+                var b = document.createElement('button');
+                b.type = 'button';
+                b.className = 'quiz-btn q' + i;
+                var letter = document.createElement('b');
+                letter.textContent = 'ABCD'[i];
+                var parts = String(label).split(' — ');
+                var t = document.createElement('span');
+                t.textContent = parts[0];
+                if (parts[1]) {
+                    var a = document.createElement('small');
+                    a.textContent = parts[1];
+                    t.appendChild(a);
+                }
+                b.append(letter, t);
+                b.addEventListener('click', function () { answerQuiz(i); });
+                opts.appendChild(b);
+            });
+            if (navigator.vibrate) navigator.vibrate(60);
+            startQuizTimer(Number(q.seconds) || 25);
+        }
+        if (q.phase === 'reveal') showQuizReveal(q);
+    }
+
+    function startQuizTimer(seconds) {
+        var el = document.getElementById('qTimer');
+        clearInterval(quizState.timer);
+        var tick = function () {
+            var left = Math.max(0, Math.ceil(seconds - (Date.now() - quizState.seenAt) / 1000));
+            el.textContent = left + 's';
+            el.classList.toggle('urgent', left <= 5);
+            if (left <= 0) clearInterval(quizState.timer);
+        };
+        tick();
+        quizState.timer = setInterval(tick, 250);
+    }
+
+    function answerQuiz(i) {
+        var q = quizState.last;
+        if (!q || q.phase !== 'playing' || quizState.answered || !player.id) return;
+        quizState.answered = true;
+        quizState.choice = i;
+        var ms = Date.now() - quizState.seenAt;
+        document.querySelectorAll('#qOptions .quiz-btn').forEach(function (b, k) {
+            b.disabled = true;
+            b.classList.toggle('picked', k === i);
+        });
+        document.getElementById('qHint').textContent = 'Resposta enviada! Espere a revelação na TV.';
+        if (navigator.vibrate) navigator.vibrate(30);
+        gameRef.child('quizAnswers/' + q.id + '/' + player.id).set({ choice: i, ms: ms, name: player.name }).catch(function () {
+            quizState.answered = false;
+            showToast('A resposta não foi enviada', 'error');
+            document.querySelectorAll('#qOptions .quiz-btn').forEach(function (b) { b.disabled = false; b.classList.remove('picked'); });
+        });
+    }
+
+    function showQuizReveal(q) {
+        clearInterval(quizState.timer);
+        document.getElementById('qTimer').textContent = '';
+        document.querySelectorAll('#qOptions .quiz-btn').forEach(function (b, k) {
+            b.disabled = true;
+            b.classList.toggle('right', k === q.correct);
+            b.classList.toggle('wrong', k !== q.correct);
+        });
+        var mine = (q.winners || []).filter(function (w) { return w.id === player.id; })[0];
+        var result = document.getElementById('qResult');
+        result.hidden = false;
+        result.className = 'quiz-result ' + (mine ? 'ok' : 'miss');
+        result.replaceChildren();
+        var big = document.createElement('strong');
+        big.textContent = mine ? 'Acertou! +' + mine.pts + ' pontos' : (quizState.answered ? 'Não foi dessa vez' : 'Tempo esgotado');
+        var line = document.createElement('span');
+        line.textContent = (q.title || '') + ' — ' + (q.artist || '');
+        result.append(big, line);
+        document.getElementById('qTitle').textContent = mine ? '🎉 Mandou bem!' : '🎵 Era essa!';
+        document.getElementById('qHint').textContent = 'A próxima música começa em instantes.';
+        document.getElementById('qSingBtn').hidden = !q.title || player.inQueue;
+        if (mine && navigator.vibrate) navigator.vibrate([60, 40, 60]);
+    }
+
+    async function singQuizSong() {
+        var q = quizState.last;
+        if (!q || !q.title) return;
+        if (player.inQueue) {
+            showToast('Você já está na fila', 'error');
+            return;
+        }
+        var btn = document.getElementById('qSingBtn');
+        btn.disabled = true;
+        btn.textContent = 'Procurando o karaokê...';
+        try {
+            var params = new URLSearchParams({
+                part: 'snippet', maxResults: '1', q: q.title + ' ' + q.artist + ' karaoke',
+                type: 'video', videoEmbeddable: 'true', regionCode: 'BR', key: CFG.youtubeApiKey
+            });
+            var res = await fetch('https://www.googleapis.com/youtube/v3/search?' + params.toString());
+            var data = await res.json();
+            var item = res.ok && data.items && data.items[0];
+            if (!item || !item.id || !item.id.videoId) throw new Error('sem resultado');
+            selectMusic(item.id.videoId, U.decodeHtml(item.snippet.title || q.title));
+            btn.hidden = true;
+        } catch (e) {
+            showToast('Não achei o karaokê dessa. Procure em Quero cantar.', 'error');
+        }
+        btn.disabled = false;
+        btn.textContent = '🎤 Quero cantar essa!';
+    }
+
     function renderScores(scores) {
         var list = document.getElementById('scoreboard');
         var rows = U.scoreRows(scores);
@@ -893,6 +1077,7 @@
             var pts = document.createElement('div');
             pts.className = 'pts';
             pts.textContent = row.points + ' pts';
+            if (row.songs > 1) name.textContent = row.name + ' (' + row.songs + ' músicas)';
             item.append(name, pts);
             list.appendChild(item);
         });

@@ -102,7 +102,7 @@
             var val = scores[key];
             if (typeof val === 'number') return { name: key, points: val };
             if (val && typeof val === 'object') {
-                return { name: String(val.name || key), points: Number(val.points) || 0 };
+                return { name: String(val.name || key), points: Number(val.points) || 0, songs: Number(val.songs) || 1 };
             }
             return null;
         }).filter(Boolean).sort(function (a, b) {
@@ -113,6 +113,33 @@
     function storageKey(part) {
         return 'karaoke_' + (roomId() || 'principal') + '_' + part;
     }
+
+    // Pontuação de uma música (0 a 100): estrelas até 70, aplausos até 30.
+    // 1 estrela = 0, 5 estrelas = 70. Aplausos: cada pessoa conta até 30 toques,
+    // e a barra enche quando a plateia dá, em média, 20 toques por pessoa.
+    var Score = {
+        TAP_CAP: 30,
+        TAP_FULL: 20,
+        performance: function (avg, count, cappedTaps, audience) {
+            var stars = count ? Math.round(Math.max(0, Math.min(4, (Number(avg) || 1) - 1)) / 4 * 70) : 0;
+            var target = Math.max(1, audience) * Score.TAP_FULL;
+            var applause = Math.round(30 * Math.min(1, Math.max(0, cappedTaps) / target));
+            return { stars: stars, applause: applause, total: stars + applause };
+        },
+        // Placar: vale a melhor música de cada pessoa; guarda quantas cantou.
+        bestOf: function (current, name, total) {
+            var best = 0;
+            var songs = 0;
+            if (typeof current === 'number') { best = current; songs = 1; }
+            else if (current && typeof current === 'object') {
+                best = Number(current.best != null ? current.best : current.points) || 0;
+                songs = Number(current.songs) || 1;
+            }
+            best = Math.max(best, Number(total) || 0);
+            return { name: name, points: best, best: best, songs: songs + 1, last: Number(total) || 0 };
+        }
+    };
+    global.KaraokeScore = Score;
 
     global.KaraokeUtil = {
         roomId: roomId,

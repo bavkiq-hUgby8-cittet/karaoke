@@ -28,6 +28,9 @@
     var lastResultSeen = null;
     var resultTimer = null;
     var lastIntroId = null;
+    var participantsN = 0;
+    var applauseBy = {};
+    var lastScores = null;
 
     document.addEventListener('DOMContentLoaded', init);
     document.addEventListener('visibilitychange', function () {
@@ -223,6 +226,11 @@
                 if (t && t.tagName === 'BUTTON' && k === ' ') return;
                 e.preventDefault(); togglePlay();
             }
+            else if (k === 'm') { e.preventDefault(); if (window.KaraokeQuizTV) window.KaraokeQuizTV.toggle(); }
+            else if (window.KaraokeQuizTV && window.KaraokeQuizTV.active() && (k === 'n' || k === 'v')) {
+                e.preventDefault();
+                if (k === 'n') window.KaraokeQuizTV.next(); else window.KaraokeQuizTV.reveal();
+            }
             else if (k === 'v') { e.preventDefault(); startVoting(); }
             else if (k === 'n') { e.preventDefault(); skipSinger(); }
             else if (k === 'p') { e.preventDefault(); toggleStage(); }
@@ -259,7 +267,9 @@
         gameRef.child('participants').on('value', function (snap) {
             var val = snap.val();
             var n = val ? Object.keys(val).length : 0;
+            participantsN = n;
             document.getElementById('participantsCount').textContent = '👥 ' + n;
+            updateApplauseMeter();
         }, onErr);
         gameRef.child('reactions').on('child_added', function (snap) {
             var data = snap.val();
@@ -270,8 +280,9 @@
             showReaction(data);
             snap.ref.remove();
         });
-        gameRef.child('applause').on('value', function (snap) {
-            applauseTotal = Number(snap.val()) || 0;
+        gameRef.child('applauseBy').on('value', function (snap) {
+            applauseBy = snap.val() || {};
+            applauseTotal = cappedApplause(applauseBy, currentSinger && U.playerKey(currentSinger));
             updateApplauseMeter();
         });
         gameRef.child('photos').on('child_added', function (snap) {
@@ -396,7 +407,7 @@
             meter.classList.add('bump');
         }
         countEl.textContent = String(applauseTotal);
-        document.getElementById('applauseFill').style.width = Math.min(100, applauseTotal / 5) + '%';
+        document.getElementById('applauseFill').style.width = Math.round(100 * Math.min(1, applauseTotal / applauseTarget())) + '%';
     }
 
     function renderQueue(queue) {
@@ -431,6 +442,8 @@
         var singerChanged = currentSinger && currentSinger.id !== first.id;
         if (singerChanged) {
             gameRef.child('applause').set(0);
+            gameRef.child('applauseBy').remove();
+            applauseBy = {};
             gameRef.child('photos').remove();
             photos = [];
             applauseTotal = 0;
@@ -542,7 +555,7 @@
 
     // Cartão "Agora no palco" quando muda o cantor. O vídeo só começa depois dele.
     function showIntro(item) {
-        if (resultShowing) {
+        if (resultShowing || quizOn()) {
             whenStageFree(function () {
                 if (currentSinger && currentSinger.id === item.id) showIntro(item);
             }, true);
@@ -576,13 +589,15 @@
     }
 
     var pendingIntro = null;
+    function quizOn() { return !!(window.KaraokeQuizTV && window.KaraokeQuizTV.active()); }
+
     function whenStageFree(fn, isIntro) {
-        if (!introShowing && !resultShowing) { fn(); return; }
+        if (!introShowing && !resultShowing && !quizOn()) { fn(); return; }
         if (isIntro) pendingIntro = fn; else pendingLoad = fn;
     }
 
     function runPending() {
-        if (introShowing || resultShowing) return;
+        if (introShowing || resultShowing || quizOn()) return;
         if (pendingIntro) {
             var i = pendingIntro;
             pendingIntro = null;
@@ -843,6 +858,8 @@
     }
 
     function renderScores(scores) {
+        lastScores = scores;
+        if (window.KaraokeQuizTV && window.KaraokeQuizTV.active()) return;
         var list = document.getElementById('scoreboard');
         var rows = U.scoreRows(scores);
         list.replaceChildren();
@@ -867,6 +884,12 @@
             block.className = 'block';
             block.textContent = row ? String(row.points) : '';
             step.append(medal, who, block);
+            if (row && row.songs > 1) {
+                var sub = document.createElement('div');
+                sub.className = 'sub';
+                sub.textContent = row.songs + ' músicas';
+                step.appendChild(sub);
+            }
             podium.appendChild(step);
         }
         list.appendChild(podium);
@@ -907,7 +930,8 @@
                 singerName: singer.name || 'Cantor',
                 singerPhoto: U.safeDataImage(singer.photo) || null,
                 singerSong: U.decodeHtml(singer.song || ''),
-                applause: applauseTotal,
+                applause: cappedApplause(applauseBy, U.playerKey(singer)),
+                audience: audienceSize(),
                 active: true,
                 startTime: firebase.database.ServerValue.TIMESTAMP
             };
@@ -1024,9 +1048,10 @@
             }).filter(function (n) { return !isNaN(n); });
             var voteCount = values.length;
             var voteAvg = voteCount ? values.reduce(function (a, b) { return a + b; }, 0) / voteCount : 0;
-            var applauseScore = Math.min(50, Math.round((Number(voting.applause) || 0) / 10));
-            var voteScore = Math.round(voteAvg * 10);
-            var totalScore = applauseScore + voteScore;
+            var sc = KaraokeScore.performance(voteAvg, voteCount, Number(voting.applause) || 0, Number(voting.audience) || 1);
+            var applauseScore = sc.applause;
+            var voteScore = sc.stars;
+            var totalScore = sc.total;
             var name = voting.singerName || 'Cantor';
             var updates = {};
             updates.lastResult = {
@@ -1035,22 +1060,22 @@
                 singerPhoto: U.safeDataImage(voting.singerPhoto) || null,
                 singerSong: voting.singerSong || '',
                 applause: Number(voting.applause) || 0,
+                applauseScore: applauseScore,
+                voteScore: voteScore,
                 voteAvg: voteAvg.toFixed(1),
                 voteCount: voteCount,
                 totalScore: totalScore,
                 finishedAt: Date.now()
             };
             updates.applause = 0;
+            updates.applauseBy = null;
             updates.photos = null;
             if (voting.singerId) updates['queue/' + voting.singerId] = null;
 
             var writes = [gameRef.update(updates)];
-            if (totalScore > 0) {
-                writes.push(gameRef.child('scores/' + U.scoreKey(name)).transaction(function (current) {
-                    var prev = typeof current === 'number' ? current : (current && current.points) || 0;
-                    return { name: name, points: prev + totalScore };
-                }));
-            }
+            writes.push(gameRef.child('scores/' + U.scoreKey(name)).transaction(function (current) {
+                return KaraokeScore.bestOf(current, name, totalScore);
+            }));
             return Promise.all(writes);
         }).catch(function (err) {
             console.error(err);
@@ -1069,6 +1094,24 @@
         clearInterval(votingTimer);
         clearInterval(slideTimer);
         document.getElementById('votingOverlay').classList.remove('show');
+    }
+
+    // Aplausos: cada pessoa conta no máximo 30 toques; quem canta não conta.
+    function cappedApplause(by, singerKey) {
+        var sum = 0;
+        Object.keys(by || {}).forEach(function (k) {
+            if (singerKey && k === singerKey) return;
+            sum += Math.max(0, Math.min(KaraokeScore.TAP_CAP, Number(by[k]) || 0));
+        });
+        return sum;
+    }
+
+    function audienceSize() {
+        return Math.max(1, participantsN - 1);
+    }
+
+    function applauseTarget() {
+        return audienceSize() * KaraokeScore.TAP_FULL;
     }
 
     // Resultado na TV: aparece em todas as TVs abertas quando a votação fecha.
@@ -1100,9 +1143,13 @@
             stars.appendChild(st);
         }
         var votes = Number(result.voteCount) || 0;
-        document.getElementById('resultDetail').textContent =
-            '👏 ' + (Number(result.applause) || 0) + ' aplausos · ' +
-            (votes ? votes + (votes === 1 ? ' voto' : ' votos') + ', média ' + avg.toFixed(1) : 'sem votos');
+        var detail = votes
+            ? '⭐ ' + votes + (votes === 1 ? ' voto' : ' votos') + ', média ' + avg.toFixed(1).replace('.', ',')
+            : '⭐ sem votos';
+        if (typeof result.voteScore === 'number') detail += ' = ' + result.voteScore + ' pts';
+        detail += '  ·  👏 ' + (Number(result.applause) || 0) + ' aplausos';
+        if (typeof result.applauseScore === 'number') detail += ' = ' + result.applauseScore + ' pts';
+        document.getElementById('resultDetail').textContent = detail;
         overlay.classList.remove('out');
         overlay.hidden = false;
         resultShowing = true;
@@ -1199,6 +1246,7 @@
         var updates = {};
         updates['queue/' + currentSinger.id] = null;
         updates.applause = 0;
+        updates.applauseBy = null;
         updates.photos = null;
         updates.voting = { active: false };
         photos = [];
@@ -1220,6 +1268,18 @@
             showToast('Não foi possível resetar', 'error');
         });
     }
+
+    window.KaraokeTV = {
+        ref: function () { return gameRef; },
+        pauseVideo: function () { pauseVideo(); },
+        fillAvatar: fillAvatar,
+        confetti: function (ms) { confetti(document.getElementById('confetti'), ms); },
+        showToast: function (m, t) { showToast(m, t); },
+        renderScores: function () { renderScores(lastScores); },
+        emptyState: emptyState,
+        fitFrame: function () { fitFrame(); },
+        resume: function () { runPending(); }
+    };
 
     function showToast(message, type) {
         var toast = document.getElementById('toast');

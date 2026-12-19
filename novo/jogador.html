@@ -61,14 +61,25 @@
                 <p class="song" id="myTurnSong"></p>
             </div>
 
+            <div class="card quiz-card" id="quizCard" hidden>
+                <div class="quiz-head"><span id="qRound">Rodada 1</span><span class="q-timer" id="qTimer"></span></div>
+                <h2 id="qTitle">🎵 Qual é a música?</h2>
+                <p class="quiz-hint" id="qHint">Ouça na TV e toque na resposta. Quanto mais rápido, mais pontos.</p>
+                <div class="quiz-btns" id="qOptions"></div>
+                <div class="quiz-result" id="qResult" hidden></div>
+                <button class="action-btn btn-sing-this" id="qSingBtn" type="button" hidden>🎤 Quero cantar essa!</button>
+                <div class="quiz-mine" id="qMine"></div>
+            </div>
+
             <div class="interaction-section" id="interactionSection">
                 <div class="applause-section">
                     <button class="applause-btn" id="applauseBtn" type="button" aria-label="Aplaudir">👏</button>
-                    <div class="applause-count">Seus aplausos: <span id="myApplause">0</span></div>
+                    <div class="applause-count">Seus aplausos: <span id="myApplause">0</span> de 30</div>
+                    <div class="my-clap-bar" aria-hidden="true"><div id="myClapFill"></div></div>
                 </div>
 
-                <div class="card">
-                    <h2>😍 Reações</h2>
+                <div class="card react-card">
+                    <h2>Mande para o telão</h2>
                     <div class="emoji-grid">
                         <button class="emoji-btn" type="button" data-emoji="🔥" aria-label="Enviar fogo">🔥</button>
                         <button class="emoji-btn" type="button" data-emoji="❤️" aria-label="Enviar coração">❤️</button>
@@ -79,10 +90,6 @@
                         <button class="emoji-btn" type="button" data-emoji="💃" aria-label="Enviar dança">💃</button>
                         <button class="emoji-btn" type="button" data-emoji="🙌" aria-label="Enviar mãos para o alto">🙌</button>
                     </div>
-                </div>
-
-                <div class="card">
-                    <h2>💬 Frases</h2>
                     <div class="phrase-grid">
                         <button class="phrase-btn" type="button" data-phrase="Uau!">Uau! 🤩</button>
                         <button class="phrase-btn" type="button" data-phrase="Arrasa!">Arrasa! 💅</button>
@@ -109,8 +116,6 @@
                 <button class="vote-btn" id="voteBtn" type="button" disabled>Toque nas estrelas</button>
             </div>
 
-            <button class="action-btn btn-join" id="joinQueueBtn" type="button">🎤 Quero cantar!</button>
-            <button class="action-btn btn-leave" id="leaveQueueBtn" type="button" hidden>❌ Sair da fila</button>
 
             <div class="card">
                 <h2>📋 Fila</h2>
@@ -121,7 +126,12 @@
                 <div class="scoreboard" id="scoreboard"></div>
             </div>
 
-            <button class="action-btn btn-secondary" id="resetUserBtn" type="button">🔄 Trocar usuário</button>
+            <button class="link-btn" id="resetUserBtn" type="button">Trocar de nome</button>
+            <div class="dock" id="dock">
+                <div class="dock-info" id="dockInfo">Escolha uma música e entre na fila</div>
+                <button class="action-btn btn-join" id="joinQueueBtn" type="button">🎤 Quero cantar!</button>
+                <button class="action-btn btn-leave" id="leaveQueueBtn" type="button" hidden>Sair da fila</button>
+            </div>
         </section>
 
         <section class="screen" id="searchScreen" hidden>
@@ -193,7 +203,7 @@
                 <div class="share-score-label">🏆 Pontuação final</div>
                 <div class="share-score-value" id="sharePoints">0</div>
                 <div class="share-score-unit">pontos</div>
-                <div class="share-watermark">Família Veloso</div>
+                <div class="share-watermark">Karaokê</div>
             </div>
         </div>
         <div class="share-btns">

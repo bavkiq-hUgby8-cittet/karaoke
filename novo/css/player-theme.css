@@ -86,3 +86,58 @@ body {
 .score-item .pts { color: var(--gold); }
 .result-item { border-radius: 14px; }
 .share-score-value, .share-name { font-family: var(--display); font-weight: 400; }
+
+/* ---------- Revisão do celular ---------- */
+.container { padding-bottom: 8px; }
+.user-bar { position: sticky; top: 8px; z-index: 20; backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); }
+.my-clap-bar { width: 70%; max-width: 240px; height: 8px; margin: 8px auto 0; border-radius: 999px; background: rgba(0, 0, 0, 0.35); overflow: hidden; }
+.my-clap-bar div { height: 100%; width: 0; border-radius: 999px; background: linear-gradient(90deg, var(--gold), var(--orange2), var(--magenta)); transition: width 0.2s; }
+.applause-btn.maxed { filter: saturate(0.4) brightness(0.85); }
+.react-card .emoji-grid { margin-bottom: 10px; }
+.react-card .phrase-grid { grid-template-columns: repeat(2, 1fr); }
+.dock {
+    position: sticky; bottom: 0; z-index: 30;
+    margin: 14px -12px 0; padding: 10px 12px max(12px, env(safe-area-inset-bottom));
+    background: linear-gradient(180deg, rgba(11, 4, 32, 0), rgba(11, 4, 32, 0.92) 28%);
+    backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+}
+.dock .action-btn { margin-bottom: 0; }
+.dock-info { text-align: center; font-size: 0.85em; color: rgba(255, 255, 255, 0.75); margin-bottom: 8px; }
+.dock.turn .dock-info { color: var(--gold); font-weight: 800; font-size: 1em; }
+.link-btn { display: block; margin: 4px auto 6px; padding: 8px 14px; background: none; border: none; color: rgba(255, 255, 255, 0.6); font-size: 0.85em; text-decoration: underline; cursor: pointer; }
+
+/* Qual é a Música */
+body.quiz-mode #currentSingerCard,
+body.quiz-mode #interactionSection,
+body.quiz-mode #votingCard { display: none !important; }
+.quiz-card { border: 2px solid var(--mint); box-shadow: 0 0 30px rgba(45, 245, 176, 0.25); }
+.quiz-head { display: flex; justify-content: space-between; align-items: center; font-size: 0.8em; font-weight: 800; letter-spacing: 0.12em; text-transform: uppercase; color: var(--gold); margin-bottom: 6px; }
+.q-timer { font-family: var(--display); letter-spacing: 0; font-size: 1.6em; color: #fff; text-transform: none; }
+.q-timer.urgent { color: #ff8fa6; }
+.quiz-card h2 { font-size: 1.6em; margin-bottom: 4px; }
+.quiz-hint { font-size: 0.85em; color: rgba(255, 255, 255, 0.72); margin-bottom: 12px; }
+.quiz-btns { display: grid; gap: 10px; }
+.quiz-btn {
+    display: flex; align-items: center; gap: 12px; width: 100%;
+    min-height: 62px; padding: 10px 12px; border-radius: 16px;
+    border: 2px solid transparent; color: #fff; text-align: left; cursor: pointer;
+    font-weight: 800; font-size: 1.02em;
+    transition: transform 0.1s, opacity 0.2s, border-color 0.2s;
+}
+.quiz-btn:active { transform: scale(0.97); }
+.quiz-btn b { flex: 0 0 auto; width: 38px; height: 38px; border-radius: 10px; display: grid; place-items: center; background: rgba(0, 0, 0, 0.25); font-family: var(--display); font-weight: 400; font-size: 1.3em; }
+.quiz-btn span { min-width: 0; line-height: 1.2; }
+.quiz-btn small { display: block; font-weight: 500; font-size: 0.8em; opacity: 0.85; }
+.quiz-btn.q0 { background: #d4206f; } .quiz-btn.q1 { background: #2462d6; } .quiz-btn.q2 { background: #d68a00; } .quiz-btn.q3 { background: #0f9e6c; }
+.quiz-btn:disabled { cursor: default; }
+.quiz-btn.picked { border-color: #fff; box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.35); }
+.quiz-btn:disabled:not(.picked):not(.right) { opacity: 0.45; }
+.quiz-btn.right { opacity: 1 !important; border-color: var(--mint); box-shadow: 0 0 18px rgba(45, 245, 176, 0.7); }
+.quiz-btn.wrong:not(.picked) { opacity: 0.3; }
+.quiz-result { margin-top: 12px; padding: 12px; border-radius: 14px; text-align: center; display: flex; flex-direction: column; gap: 2px; }
+.quiz-result.ok { background: rgba(45, 245, 176, 0.18); border: 1px solid var(--mint); }
+.quiz-result.miss { background: rgba(255, 255, 255, 0.08); }
+.quiz-result strong { font-family: var(--display); font-weight: 400; font-size: 1.4em; }
+.quiz-result span { font-size: 0.9em; opacity: 0.85; }
+.btn-sing-this { margin-top: 12px; background: linear-gradient(135deg, var(--violet), var(--magenta)); }
+.quiz-final { font-family: var(--display); font-size: 1.4em; padding: 4px 0; }
