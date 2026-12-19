@@ -50,6 +50,11 @@
         document.getElementById('btnStage').addEventListener('click', toggleStage);
         window.addEventListener('resize', fitFrame);
         if (window.ResizeObserver) new ResizeObserver(fitFrame).observe(document.getElementById('screenFit'));
+        var de = document.documentElement;
+        if (!de.requestFullscreen && !de.webkitRequestFullscreen) {
+            document.body.classList.add('no-fs');
+            document.getElementById('startFs').checked = false;
+        }
 
         var sala = U.roomId();
         if (sala) {
