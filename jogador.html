@@ -3,21 +3,22 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-    <meta name="theme-color" content="#0a0015">
+    <meta name="theme-color" content="#0b0420">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-title" content="Karaokê">
-    <meta name="description" content="Celular do Karaokê dos Veloso: peça uma música, aplauda e vote.">
-    <title>Karaokê dos Veloso</title>
+    <meta name="description" content="Celular do Karaokê: peça uma música, aplauda e vote.">
+    <title>Karaokê</title>
     <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="css/player.css">
+    <link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Outfit:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="css/player.css?v=20261219l">
+    <link rel="stylesheet" href="css/player-theme.css?v=20261219l">
 </head>
 <body>
     <div class="container">
         <header class="header">
-            <h1>🎤 Karaokê dos Veloso</h1>
+            <div class="brand"><img src="assets/logo.svg" alt="" width="46" height="46"><h1><span>Karaokê</span></h1></div>
             <div class="status"><div class="status-dot" id="statusDot"></div><span id="statusText">Conectando...</span></div>
             <div class="room-badge" id="roomBadge" hidden></div>
         </header>
@@ -48,6 +49,16 @@
                 <div class="user-status" id="userStatus">Assistindo</div>
             </div>
 
+            <div class="card invite-card" id="inviteCard" hidden>
+                <h2 id="inviteTitle">⚔️ Convite para duelo</h2>
+                <p class="invite-text" id="inviteText"></p>
+                <p class="d-song" id="inviteSong"></p>
+                <div class="invite-btns" id="inviteBtns">
+                    <button class="quiz-btn q2" id="inviteAccept" type="button">Aceitar o duelo</button>
+                    <button class="link-btn" id="inviteDecline" type="button">Agora não</button>
+                </div>
+            </div>
+
             <div class="card" id="currentSingerCard">
                 <h2>🎙️ No palco</h2>
                 <div id="currentSinger"></div>
@@ -60,14 +71,51 @@
                 <p class="song" id="myTurnSong"></p>
             </div>
 
+            <div class="card quiz-card" id="quizCard" hidden>
+                <div class="quiz-head"><span id="qRound">Rodada 1</span><span class="q-timer" id="qTimer"></span></div>
+                <h2 id="qTitle">🎵 Qual é a música?</h2>
+                <p class="quiz-hint" id="qHint">Ouça na TV e toque na resposta. Quanto mais rápido, mais pontos.</p>
+                <div class="quiz-btns" id="qOptions"></div>
+                <div class="quiz-result" id="qResult" hidden></div>
+                <button class="action-btn btn-sing-this" id="qSingBtn" type="button" hidden>🎤 Quero cantar essa!</button>
+                <div class="quiz-mine" id="qMine"></div>
+            </div>
+
+            <div class="card duel-card" id="duelCard" hidden>
+                <h2 id="dTitle">⚔️ Duelo</h2>
+                <div class="d-row">
+                    <div class="d-side" id="dSideA"><div class="d-av" id="dAvA">🎤</div><span id="dNameA"></span></div>
+                    <span class="d-x">VS</span>
+                    <div class="d-side" id="dSideB"><div class="d-av" id="dAvB">🎤</div><span id="dNameB"></span></div>
+                </div>
+                <p class="d-song" id="dSong"></p>
+                <p class="d-text" id="dText"></p>
+                <div class="d-setup" id="dSetup" hidden>
+                    <div class="d-people" id="dPeople"></div>
+                    <div class="d-songbox" id="dSongBox" hidden>
+                        <form class="search-box" id="dSearchForm">
+                            <input id="dSearchInput" type="search" placeholder="Música do duelo..." enterkeyhint="search" autocomplete="off" aria-label="Música do duelo">
+                            <button type="submit" aria-label="Buscar">🔍</button>
+                        </form>
+                        <div class="d-results" id="dResults"></div>
+                        <button class="action-btn d-surprise" id="dSurprise" type="button">🎲 Música surpresa</button>
+                    </div>
+                </div>
+                <div class="d-vote" id="dVoteBtns" hidden>
+                    <button class="quiz-btn q0" id="dVoteA" type="button">A</button>
+                    <button class="quiz-btn q1" id="dVoteB" type="button">B</button>
+                </div>
+            </div>
+
             <div class="interaction-section" id="interactionSection">
                 <div class="applause-section">
                     <button class="applause-btn" id="applauseBtn" type="button" aria-label="Aplaudir">👏</button>
-                    <div class="applause-count">Seus aplausos: <span id="myApplause">0</span></div>
+                    <div class="applause-count">Seus aplausos: <span id="myApplause">0</span> de 30</div>
+                    <div class="my-clap-bar" aria-hidden="true"><div id="myClapFill"></div></div>
                 </div>
 
-                <div class="card">
-                    <h2>😍 Reações</h2>
+                <div class="card react-card">
+                    <h2>Mande para o telão</h2>
                     <div class="emoji-grid">
                         <button class="emoji-btn" type="button" data-emoji="🔥" aria-label="Enviar fogo">🔥</button>
                         <button class="emoji-btn" type="button" data-emoji="❤️" aria-label="Enviar coração">❤️</button>
@@ -78,10 +126,6 @@
                         <button class="emoji-btn" type="button" data-emoji="💃" aria-label="Enviar dança">💃</button>
                         <button class="emoji-btn" type="button" data-emoji="🙌" aria-label="Enviar mãos para o alto">🙌</button>
                     </div>
-                </div>
-
-                <div class="card">
-                    <h2>💬 Frases</h2>
                     <div class="phrase-grid">
                         <button class="phrase-btn" type="button" data-phrase="Uau!">Uau! 🤩</button>
                         <button class="phrase-btn" type="button" data-phrase="Arrasa!">Arrasa! 💅</button>
@@ -106,10 +150,19 @@
                     <button class="vote-star" type="button" data-value="5" aria-label="5 estrelas">⭐</button>
                 </div>
                 <button class="vote-btn" id="voteBtn" type="button" disabled>Toque nas estrelas</button>
+                <div class="d-vote" id="voteDuelBtns" hidden>
+                    <button class="quiz-btn q0" id="voteDuelA" type="button">A</button>
+                    <button class="quiz-btn q1" id="voteDuelB" type="button">B</button>
+                </div>
             </div>
 
-            <button class="action-btn btn-join" id="joinQueueBtn" type="button">🎤 Quero cantar!</button>
-            <button class="action-btn btn-leave" id="leaveQueueBtn" type="button" hidden>❌ Sair da fila</button>
+
+            <div class="card duel-invite-card" id="duelInviteCard" hidden>
+                <h2>⚔️ Cantar em duelo?</h2>
+                <p class="invite-text" id="duelInviteText">Chame alguém da sala para dividir a sua música. A pessoa aceita no celular dela.</p>
+                <div class="d-people" id="duelInvitePeople"></div>
+                <button class="link-btn" id="undoDuelBtn" type="button" hidden>Desfazer o duelo</button>
+            </div>
 
             <div class="card">
                 <h2>📋 Fila</h2>
@@ -120,7 +173,12 @@
                 <div class="scoreboard" id="scoreboard"></div>
             </div>
 
-            <button class="action-btn btn-secondary" id="resetUserBtn" type="button">🔄 Trocar usuário</button>
+            <button class="link-btn" id="resetUserBtn" type="button">Trocar de nome</button>
+            <div class="dock" id="dock">
+                <div class="dock-info" id="dockInfo">Escolha uma música e entre na fila</div>
+                <button class="action-btn btn-join" id="joinQueueBtn" type="button">🎤 Quero cantar!</button>
+                <button class="action-btn btn-leave" id="leaveQueueBtn" type="button" hidden>Sair da fila</button>
+            </div>
         </section>
 
         <section class="screen" id="searchScreen" hidden>
@@ -166,7 +224,7 @@
         <div class="share-preview" id="sharePreview">
             <div class="share-bg-pattern"></div>
             <div class="share-header">
-                <div class="app-name">🎤 Karaokê dos Veloso</div>
+                <div class="app-name">🎤 Karaokê</div>
                 <h2 id="shareTitle">Minha performance</h2>
             </div>
             <div class="share-photo-section">
@@ -192,7 +250,7 @@
                 <div class="share-score-label">🏆 Pontuação final</div>
                 <div class="share-score-value" id="sharePoints">0</div>
                 <div class="share-score-unit">pontos</div>
-                <div class="share-watermark">Família Veloso</div>
+                <div class="share-watermark">Karaokê</div>
             </div>
         </div>
         <div class="share-btns">
@@ -207,8 +265,8 @@
     <script src="https://www.gstatic.com/firebasejs/12.6.0/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/12.6.0/firebase-database-compat.js"></script>
     <script src="vendor/html2canvas.min.js"></script>
-    <script src="js/config.js"></script>
-    <script src="js/util.js"></script>
-    <script src="js/player.js"></script>
+    <script src="js/config.js?v=20261219l"></script>
+    <script src="js/util.js?v=20261219l"></script>
+    <script src="js/player.js?v=20261219l"></script>
 </body>
 </html>

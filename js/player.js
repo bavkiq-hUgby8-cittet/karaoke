@@ -23,6 +23,15 @@
     var wasMyTurn = false;
     var toastTimer = null;
     var lastResultSeen = '';
+    var TAP_CAP = (window.KaraokeScore && KaraokeScore.TAP_CAP) || 30;
+    var capWarned = false;
+    var quizMode = false;
+    var quizState = { id: null, answered: false, choice: -1, seenAt: 0, timer: null, last: null };
+    var participants = {};
+    var lastQueue = null;
+    var currentMode = 'karaoke';
+    var lastInviteStatus = {};
+    var duelSearchSeq = 0;
 
     document.addEventListener('DOMContentLoaded', init);
     window.addEventListener('pagehide', stopCameras);
@@ -78,7 +87,14 @@
         firebase.database().ref('.info/connected').on('value', function (snap) {
             var on = snap.val() === true;
             setStatus(on, on ? 'Conectado' : 'Reconectando...');
+            // Celular que bloqueou a tela ou trocou de app perde a conexão e sai da lista.
+            // Ao voltar, entra de novo para os outros verem (convite, Duelo, Cantarola).
+            if (on) markPresent();
         });
+        document.addEventListener('visibilitychange', function () {
+            if (document.visibilityState === 'visible') markPresent();
+        });
+        window.addEventListener('pageshow', markPresent);
 
         lastResultSeen = sessionStorage.getItem(U.storageKey('result')) || '';
         if (!checkSession()) document.getElementById('nameInput').focus();
@@ -156,9 +172,40 @@
         gameRef.child('scores').on('value', function (snap) { renderScores(snap.val()); }, onErr);
         gameRef.child('voting').on('value', function (snap) { handleVoting(snap.val()); }, onErr);
         gameRef.child('lastResult').on('value', function (snap) { checkMyResult(snap.val()); }, onErr);
+        gameRef.child('mode').on('value', function (snap) { setQuizMode(snap.val()); }, onErr);
+        gameRef.child('duel').on('value', function (snap) { handleDuel(snap.val()); }, onErr);
+        gameRef.child('participants').on('value', function (snap) {
+            participants = snap.val() || {};
+            renderInvites(lastQueue);
+            if (lastDuel) handleDuel(lastDuel);
+        }, onErr);
+        gameRef.child('quiz').on('value', function (snap) { handleQuiz(snap.val()); }, onErr);
+        document.getElementById('qSingBtn').addEventListener('click', singQuizSong);
+        document.getElementById('dVoteA').addEventListener('click', function () { voteDuel('a'); });
+        document.getElementById('dVoteB').addEventListener('click', function () { voteDuel('b'); });
+        document.getElementById('inviteAccept').addEventListener('click', function () { answerInvite('accepted'); });
+        document.getElementById('inviteDecline').addEventListener('click', function () { answerInvite('declined'); });
+        document.getElementById('undoDuelBtn').addEventListener('click', undoDuel);
+        document.getElementById('voteDuelA').addEventListener('click', function () { submitDuelVote('a'); });
+        document.getElementById('voteDuelB').addEventListener('click', function () { submitDuelVote('b'); });
+        document.getElementById('dSearchForm').addEventListener('submit', function (e) {
+            e.preventDefault();
+            var q = document.getElementById('dSearchInput').value.trim();
+            if (q) searchDuelSong(q);
+        });
+        document.getElementById('dSurprise').addEventListener('click', function () {
+            gameRef.child('duel/wantSurprise').set(Date.now());
+            document.getElementById('dResults').replaceChildren();
+            showToast('A TV vai sortear a música', 'success');
+        });
+        markPresent();
+    }
+
+    function markPresent() {
+        if (!listenersReady || !player.id || !gameRef) return;
         var ref = gameRef.child('participants/' + player.id);
-        ref.set({ name: player.name, timestamp: firebase.database.ServerValue.TIMESTAMP });
         ref.onDisconnect().remove();
+        ref.set({ name: player.name, photo: player.photo || null, timestamp: firebase.database.ServerValue.TIMESTAMP });
     }
 
     function resetUser() {
@@ -352,18 +399,32 @@
 
     function sendApplause() {
         if (!currentSingerId || player.isMyTurn) return;
+        if (myApplause >= TAP_CAP) {
+            if (!capWarned) {
+                capWarned = true;
+                showToast('Você já deu os 30 aplausos! Agora mande emojis 😉', 'success');
+            }
+            return;
+        }
+        myApplause += 1;
         gameRef.child('applause').transaction(function (current) {
             return (current || 0) + 1;
         });
+        gameRef.child('applauseBy/' + player.id).set(myApplause);
         gameRef.child('reactions').push({
             type: 'clap',
             name: player.name,
             photo: player.photo || null,
             timestamp: Date.now()
         });
-        myApplause += 1;
-        document.getElementById('myApplause').textContent = String(myApplause);
+        updateMyApplause();
         if (navigator.vibrate) navigator.vibrate(20);
+    }
+
+    function updateMyApplause() {
+        document.getElementById('myApplause').textContent = String(myApplause);
+        document.getElementById('myClapFill').style.width = Math.round(100 * Math.min(1, myApplause / TAP_CAP)) + '%';
+        document.getElementById('applauseBtn').classList.toggle('maxed', myApplause >= TAP_CAP);
     }
 
     function sendEmoji(emoji) {
@@ -549,9 +610,144 @@
     }
 
     function handleQueue(queue) {
+        lastQueue = queue;
         renderQueue(queue);
         renderCurrentSinger(queue);
         checkMyPosition(queue);
+        renderInvites(queue);
+    }
+
+    // ---------- Duelo dentro do Karaokê: convidar alguém da sala ----------
+    function isDuel(item) {
+        return !!(item && item.partner && item.partner.id && item.partnerStatus === 'accepted');
+    }
+
+    function duelNames(item) {
+        return (item.name || 'Sem nome') + ' ⚔️ ' + (item.partner.name || 'Alguém');
+    }
+
+    function renderInvites(queue) {
+        var items = queueItems(queue);
+        // Convite recebido
+        var card = document.getElementById('inviteCard');
+        var invite = items.filter(function (it) {
+            return it.partner && it.partner.id === player.id && it.partnerStatus !== 'declined' && U.playerKey(it) !== player.id;
+        })[0];
+        if (invite) {
+            card.hidden = false;
+            card.dataset.item = invite.id;
+            var pos = items.indexOf(invite);
+            document.getElementById('inviteSong').textContent = '🎵 ' + U.decodeHtml(invite.song || '');
+            if (invite.partnerStatus === 'pending') {
+                document.getElementById('inviteTitle').textContent = '⚔️ Convite para duelo';
+                document.getElementById('inviteText').textContent = (invite.name || 'Alguém') + ' chamou você para cantar em duelo.';
+                document.getElementById('inviteBtns').hidden = false;
+                document.getElementById('inviteAccept').disabled = false;
+                if (card.dataset.seen !== invite.id) {
+                    card.dataset.seen = invite.id;
+                    if (navigator.vibrate) navigator.vibrate([200, 80, 200]);
+                    card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                }
+            } else {
+                document.getElementById('inviteTitle').textContent = '⚔️ Duelo combinado';
+                document.getElementById('inviteText').textContent = pos === 0
+                    ? 'É agora! Você e ' + (invite.name || 'Alguém') + ' estão no palco.'
+                    : 'Você vai duelar com ' + (invite.name || 'Alguém') + '. Faltam ' + pos + ' antes de vocês.';
+                document.getElementById('inviteBtns').hidden = true;
+            }
+        } else {
+            card.hidden = true;
+        }
+
+        // Meu pedido: chamar alguém
+        var mine = items.filter(function (it) { return U.playerKey(it) === player.id; })[0];
+        var box = document.getElementById('duelInviteCard');
+        if (!mine || currentMode !== 'karaoke') {
+            box.hidden = true;
+            return;
+        }
+        var prev = lastInviteStatus[mine.id];
+        var status = mine.partner && mine.partner.id ? mine.partnerStatus : null;
+        if (prev === 'pending' && status === 'declined') showToast((mine.partner.name || 'A pessoa') + ' não pode agora', 'error');
+        if (prev === 'pending' && status === 'accepted') {
+            showToast((mine.partner.name || 'A pessoa') + ' aceitou o duelo!', 'success');
+            if (navigator.vibrate) navigator.vibrate([120, 60, 120]);
+        }
+        lastInviteStatus[mine.id] = status;
+        box.hidden = false;
+        var text = document.getElementById('duelInviteText');
+        var list = document.getElementById('duelInvitePeople');
+        var undo = document.getElementById('undoDuelBtn');
+        list.replaceChildren();
+        if (status === 'pending' || status === 'accepted') {
+            text.textContent = status === 'pending'
+                ? 'Esperando ' + mine.partner.name + ' aceitar o duelo...'
+                : '✅ ' + mine.partner.name + ' topou! Vocês cantam juntos e a plateia escolhe quem foi melhor.';
+            undo.hidden = false;
+            return;
+        }
+        undo.hidden = true;
+        text.textContent = (status === 'declined' ? mine.partner.name + ' não pode agora. ' : '') +
+            'Chame alguém da sala para dividir a sua música. A pessoa aceita no celular dela.';
+        var others = Object.keys(participants).filter(function (id) { return id !== player.id; });
+        if (!others.length) {
+            list.appendChild(emptyBlock('👥', 'Ninguém mais conectado ainda'));
+            return;
+        }
+        others.forEach(function (id) {
+            list.appendChild(personButton(id, participants[id], 'Chamar', function () { sendInvite(mine.id, id); }));
+        });
+    }
+
+    function personButton(id, p, label, onClick) {
+        var row = document.createElement('div');
+        row.className = 'd-person';
+        var av = document.createElement('div');
+        av.className = 'd-av small';
+        fillPhoneAvatar(av, p && p.photo);
+        var nm = document.createElement('span');
+        nm.className = 'd-pname';
+        nm.textContent = U.cleanName((p && p.name) || 'Alguém') || 'Alguém';
+        var b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'd-pbtn';
+        b.textContent = label;
+        b.addEventListener('click', function () {
+            b.disabled = true;
+            onClick();
+        });
+        row.append(av, nm, b);
+        return row;
+    }
+
+    function personOf(id) {
+        var p = participants[id] || {};
+        return { id: id, name: U.cleanName(p.name || 'Alguém') || 'Alguém', photo: U.safeDataImage(p.photo) || null };
+    }
+
+    function sendInvite(itemId, id) {
+        gameRef.child('queue/' + itemId).update({ partner: personOf(id), partnerStatus: 'pending' }).then(function () {
+            showToast('Convite enviado para ' + personOf(id).name, 'success');
+        }).catch(function () {
+            showToast('Não foi possível chamar', 'error');
+        });
+    }
+
+    function undoDuel() {
+        if (!player.queueId) return;
+        gameRef.child('queue/' + player.queueId).update({ partner: null, partnerStatus: null, turn: null });
+    }
+
+    function answerInvite(answer) {
+        var id = document.getElementById('inviteCard').dataset.item;
+        if (!id) return;
+        document.getElementById('inviteAccept').disabled = true;
+        gameRef.child('queue/' + id + '/partnerStatus').set(answer).then(function () {
+            showToast(answer === 'accepted' ? 'Duelo aceito! A TV chama vocês.' : 'Tudo bem, fica para a próxima', 'success');
+        }).catch(function () {
+            document.getElementById('inviteAccept').disabled = false;
+            showToast('Não foi possível responder', 'error');
+        });
     }
 
     function queueItems(queue) {
@@ -593,7 +789,7 @@
             info.className = 'info';
             var name = document.createElement('div');
             name.className = 'name';
-            name.textContent = (item.name || 'Sem nome') + (mine ? ' (você)' : '');
+            name.textContent = (isDuel(item) ? duelNames(item) : (item.name || 'Sem nome')) + (mine ? ' (você)' : '');
             var song = document.createElement('div');
             song.className = 'song';
             song.textContent = U.decodeHtml(item.song || '');
@@ -616,23 +812,24 @@
         var first = items[0];
         if (currentSingerId !== first.id) {
             myApplause = 0;
-            document.getElementById('myApplause').textContent = '0';
+            capWarned = false;
+            updateMyApplause();
         }
         currentSingerId = first.id;
         var card = document.createElement('div');
         card.className = 'current-singer';
         var label = document.createElement('div');
         label.className = 'label';
-        label.textContent = 'No palco';
+        label.textContent = isDuel(first) ? '⚔️ Duelo no palco' : 'No palco';
         var name = document.createElement('div');
         name.className = 'name';
-        name.textContent = first.name || 'Sem nome';
+        name.textContent = isDuel(first) ? duelNames(first) : (first.name || 'Sem nome');
         var song = document.createElement('div');
         song.className = 'song';
         song.textContent = U.decodeHtml(first.song || '');
         card.append(label, name, song);
         box.replaceChildren(card);
-        var mine = U.playerKey(first) === player.id;
+        var mine = U.playerKey(first) === player.id || (isDuel(first) && first.partner.id === player.id);
         interaction.classList.toggle('active', !mine);
     }
 
@@ -654,7 +851,33 @@
             return;
         }
         var myIndex = items.findIndex(function (item) { return U.playerKey(item) === player.id; });
-        if (myIndex === 0) {
+        var turnTitle = myTurnCard.querySelector('h2');
+        var turnText = myTurnCard.querySelector('p');
+        turnTitle.textContent = 'É a sua vez!';
+        turnText.textContent = 'Olhe para a TV e cante.';
+        var first = items[0];
+        if (isDuel(first) && (myIndex === 0 || first.partner.id === player.id)) {
+            var meSide = myIndex === 0 ? 'a' : 'b';
+            var otherName = meSide === 'a' ? first.partner.name : first.name;
+            turnTitle.textContent = '⚔️ É o seu duelo!';
+            turnText.textContent = !first.turn ? 'Você e ' + otherName + ' no palco. Olhe para a TV.'
+                : (first.turn === meSide ? '🎤 Sua vez! Cante agora.' : 'Vez de ' + otherName + '. Prepare a próxima parte.');
+            if (first.turn === meSide && first.turn !== myTurnCard.dataset.turn && navigator.vibrate) navigator.vibrate(150);
+            myTurnCard.dataset.turn = first.turn || '';
+        }
+        if (myIndex !== 0 && isDuel(first) && first.partner.id === player.id) {
+            player.isMyTurn = true;
+            statusEl.textContent = '⚔️ Seu duelo!';
+            statusEl.className = 'user-status singing';
+            myTurnCard.hidden = false;
+            document.getElementById('myTurnSong').textContent = U.decodeHtml(first.song || '');
+            singerCard.hidden = true;
+            if (!previousTurn && navigator.vibrate) navigator.vibrate([180, 80, 180]);
+            if (myIndex > 0) {
+                player.inQueue = true;
+                player.queueId = items[myIndex].id;
+            }
+        } else if (myIndex === 0) {
             player.inQueue = true;
             player.isMyTurn = true;
             player.queueId = items[0].id;
@@ -684,6 +907,12 @@
     function updateButtons() {
         var joinBtn = document.getElementById('joinQueueBtn');
         var leaveBtn = document.getElementById('leaveQueueBtn');
+        var info = document.getElementById('dockInfo');
+        var status = document.getElementById('userStatus').textContent;
+        if (player.isMyTurn) info.textContent = '🎤 É a sua vez! Olhe para a TV.';
+        else if (player.inQueue) info.textContent = 'Você está na fila: ' + status.replace('#', '') + '. A TV avisa a sua vez.';
+        else info.textContent = 'Escolha uma música e entre na fila';
+        document.getElementById('dock').classList.toggle('turn', player.isMyTurn);
         if (player.isMyTurn) {
             joinBtn.hidden = true;
             leaveBtn.hidden = true;
@@ -707,10 +936,15 @@
         }
         interaction.classList.remove('active');
         var singerKey = data.playerId || '';
-        if ((singerKey && singerKey === player.id) || data.singerId === player.queueId) {
+        if ((singerKey && singerKey === player.id) || data.singerId === player.queueId || (data.duel && data.partnerId === player.id)) {
             card.hidden = true;
             return;
         }
+        var duelVote = !!data.duel;
+        document.getElementById('votingStars').hidden = duelVote;
+        document.getElementById('voteBtn').hidden = duelVote;
+        document.getElementById('voteDuelBtns').hidden = !duelVote;
+        card.querySelector('.vote-alert').textContent = duelVote ? '⚔️ Quem cantou melhor?' : '⭐ Dê a sua nota!';
         if (data.singerId !== voting.id) {
             resetVoting();
             voting.id = data.singerId;
@@ -719,7 +953,12 @@
             if (data.startTime) startVoteTimer(data.startTime);
         }
         card.hidden = false;
-        document.getElementById('votingFor').textContent = data.singerName || '';
+        document.getElementById('votingFor').textContent = duelVote ? (data.singerName || '') + ' ⚔️ ' + (data.partnerName || '') : (data.singerName || '');
+        if (duelVote) {
+            document.getElementById('voteDuelA').textContent = 'A · ' + (data.singerName || '');
+            document.getElementById('voteDuelB').textContent = 'B · ' + (data.partnerName || '');
+            document.getElementById('voteDuelBtns').hidden = voting.voted;
+        }
         document.getElementById('votingSong').textContent = U.decodeHtml(data.singerSong || '');
     }
 
@@ -767,6 +1006,20 @@
         });
     }
 
+    function submitDuelVote(side) {
+        if (voting.voted || !player.id) return;
+        voting.voted = true;
+        gameRef.child('voting/votes/' + player.id).set(side).then(function () {
+            document.getElementById('voteDuelBtns').hidden = true;
+            card().querySelector('.vote-alert').textContent = '✓ Voto enviado! Veja na TV.';
+            if (navigator.vibrate) navigator.vibrate([80, 40, 80]);
+        }).catch(function () {
+            voting.voted = false;
+            showToast('Não foi possível votar', 'error');
+        });
+        function card() { return document.getElementById('votingCard'); }
+    }
+
     function resetVoting() {
         voting = { id: null, selected: 0, voted: false };
         document.querySelectorAll('.vote-star').forEach(function (star) { star.classList.remove('active'); });
@@ -794,7 +1047,8 @@
         document.getElementById('shareSong').textContent = U.decodeHtml(result.singerSong || '');
         var applause = Number(result.applause) || 0;
         document.getElementById('shareApplauseCount').textContent = String(applause);
-        document.getElementById('shareApplauseFill').style.width = Math.min(100, (applause / 500) * 100) + '%';
+        var fill = typeof result.applauseScore === 'number' ? result.applauseScore / 30 : applause / 500;
+        document.getElementById('shareApplauseFill').style.width = Math.round(Math.min(1, fill) * 100) + '%';
 
         var avg = parseFloat(result.voteAvg);
         if (isNaN(avg)) avg = 0;
@@ -847,7 +1101,7 @@
             var safeName = (player.name || 'veloso').replace(/[^\w\-]+/g, '-').slice(0, 24);
             var file = new File([blob], 'karaoke-' + safeName + '.png', { type: 'image/png' });
             if (navigator.canShare && navigator.canShare({ files: [file] })) {
-                await navigator.share({ files: [file], title: 'Karaokê dos Veloso' });
+                await navigator.share({ files: [file], title: 'Karaokê' });
                 showToast('Imagem pronta', 'success');
                 return;
             }
@@ -862,6 +1116,391 @@
             console.error(e);
             showToast('Não foi possível salvar a imagem', 'error');
         }
+    }
+
+    // ---------- Duelo no celular ----------
+    var duelState = { id: null, voted: false, lastTurn: null, phase: null };
+
+    var lastDuel = null;
+
+    function handleDuel(d) {
+        lastDuel = d;
+        var card = document.getElementById('duelCard');
+        var setupBox = document.getElementById('dSetup');
+        if (d && d.phase === 'setup') {
+            renderDuelSetup(d);
+            return;
+        }
+        setupBox.hidden = true;
+        if (!d || !d.a || !d.b) { card.hidden = true; return; }
+        card.hidden = false;
+        if (d.id !== duelState.id) {
+            duelState = { id: d.id, voted: false, lastTurn: null, phase: null };
+        }
+        var meA = d.a.id === player.id;
+        var meB = d.b.id === player.id;
+        var me = meA ? 'a' : (meB ? 'b' : null);
+        var other = me ? d[me === 'a' ? 'b' : 'a'] : null;
+        var title = document.getElementById('dTitle');
+        var text = document.getElementById('dText');
+        var btns = document.getElementById('dVoteBtns');
+        document.getElementById('dNameA').textContent = d.a.name;
+        document.getElementById('dNameB').textContent = d.b.name;
+        fillPhoneAvatar(document.getElementById('dAvA'), d.a.photo);
+        fillPhoneAvatar(document.getElementById('dAvB'), d.b.photo);
+        document.getElementById('dSong').textContent = d.song ? '🎵 ' + (d.song.a ? d.song.t + ' — ' + d.song.a : (d.song.title || d.song.t)) : '';
+        document.getElementById('dSideA').classList.toggle('turn', d.phase === 'singing' && d.turn === 'a');
+        document.getElementById('dSideB').classList.toggle('turn', d.phase === 'singing' && d.turn === 'b');
+        btns.hidden = true;
+        card.classList.toggle('mine', !!me);
+        if (d.phase === 'draw') {
+            title.textContent = me ? '⚔️ Seu duelo vai começar!' : '⚔️ Duelo marcado!';
+            text.textContent = me ? 'Você vai duelar com ' + other.name + '. Pegue o microfone!' : 'Prepare os aplausos.';
+            if (me && duelState.phase !== 'draw' && navigator.vibrate) navigator.vibrate([200, 80, 200, 80, 200]);
+        } else if (d.phase === 'singing') {
+            var turnName = d[d.turn] ? d[d.turn].name : '';
+            title.textContent = '⚔️ Duelo valendo!';
+            text.textContent = me ? (d.turn === me ? '🎤 Sua vez! Cante agora.' : 'Vez de ' + turnName + '. Prepare a próxima parte.') : 'Vez de ' + turnName + '.';
+            if (me && d.turn === me && duelState.lastTurn !== d.turn && navigator.vibrate) navigator.vibrate(150);
+            duelState.lastTurn = d.turn;
+        } else if (d.phase === 'voting') {
+            title.textContent = '🗳 Quem cantou melhor?';
+            if (me) {
+                text.textContent = 'A plateia está votando. Torça!';
+            } else if (duelState.voted) {
+                text.textContent = 'Voto enviado! Veja o resultado na TV.';
+            } else {
+                text.textContent = 'Toque em quem ganhou o duelo.';
+                btns.hidden = false;
+                document.getElementById('dVoteA').textContent = 'A · ' + d.a.name;
+                document.getElementById('dVoteB').textContent = 'B · ' + d.b.name;
+            }
+            if (duelState.phase !== 'voting' && navigator.vibrate) navigator.vibrate([100, 50, 100]);
+        } else if (d.phase === 'result') {
+            if (d.winner === 'tie') {
+                title.textContent = '🤝 Empate!';
+                text.textContent = d.votesA + ' a ' + d.votesB + '. Os dois levam pontos.';
+            } else {
+                var w = d[d.winner];
+                title.textContent = me ? (d.winner === me ? '🏆 Você venceu!' : '👏 Foi por pouco!') : '🏆 ' + w.name + ' venceu!';
+                text.textContent = d.votesA + ' a ' + d.votesB + ' na votação.';
+            }
+        }
+        duelState.phase = d.phase;
+    }
+
+    function renderDuelSetup(d) {
+        var card = document.getElementById('duelCard');
+        card.hidden = currentMode !== 'duel';
+        document.getElementById('dVoteBtns').hidden = true;
+        document.getElementById('dSetup').hidden = false;
+        ['a', 'b'].forEach(function (k) {
+            var p = d[k];
+            var K = k.toUpperCase();
+            document.getElementById('dName' + K).textContent = p ? p.name : 'Escolha';
+            fillPhoneAvatar(document.getElementById('dAv' + K), p && p.photo);
+            if (!p) document.getElementById('dAv' + K).textContent = '?';
+            document.getElementById('dSide' + K).classList.toggle('turn', !!p);
+        });
+        var me = d.a && d.a.id === player.id ? 'a' : (d.b && d.b.id === player.id ? 'b' : null);
+        card.classList.toggle('mine', !!me);
+        document.getElementById('dTitle').textContent = '⚔️ Montando o duelo';
+        document.getElementById('dSong').textContent = d.song && d.song.videoId
+            ? '🎵 ' + (d.song.a ? d.song.t + ' — ' + d.song.a : (d.song.title || d.song.t))
+            : '🎵 Música ainda não escolhida';
+        var people = document.getElementById('dPeople');
+        people.replaceChildren();
+        var songBox = document.getElementById('dSongBox');
+        if (me) {
+            var other = d[me === 'a' ? 'b' : 'a'];
+            document.getElementById('dText').textContent = other
+                ? 'Você vai duelar com ' + other.name + '. Escolha a música ou peça uma surpresa.'
+                : 'Você está no duelo. Agora escolha quem vai cantar com você.';
+            songBox.hidden = false;
+            if (!other) addChallengeList(people, d, me);
+        } else {
+            songBox.hidden = true;
+            document.getElementById('dText').textContent = 'Desafie alguém da sala para cantar com você:';
+            addChallengeList(people, d, null);
+        }
+    }
+
+    function addChallengeList(box, d, me) {
+        var taken = [d.a && d.a.id, d.b && d.b.id];
+        var others = Object.keys(participants).filter(function (id) { return id !== player.id && taken.indexOf(id) === -1; });
+        if (!others.length) {
+            box.appendChild(emptyBlock('👥', 'Ninguém mais livre agora'));
+            return;
+        }
+        others.forEach(function (id) {
+            box.appendChild(personButton(id, participants[id], 'Desafiar', function () {
+                var upd = {};
+                if (me) upd[me === 'a' ? 'b' : 'a'] = personOf(id);
+                else { upd.a = personOf(player.id); upd.b = personOf(id); }
+                gameRef.child('duel').update(upd).then(function () {
+                    showToast('Desafio na TV: você x ' + personOf(id).name, 'success');
+                });
+            }));
+        });
+    }
+
+    function searchDuelSong(query) {
+        var box = document.getElementById('dResults');
+        var seq = ++duelSearchSeq;
+        box.replaceChildren(statusNode('Buscando versões de karaokê...'));
+        var params = new URLSearchParams({
+            part: 'snippet', maxResults: '4', q: query + ' karaoke', type: 'video',
+            videoEmbeddable: 'true', relevanceLanguage: 'pt', regionCode: 'BR', key: CFG.youtubeApiKey
+        });
+        var run = typeof window.__ytSearchStub === 'function'
+            ? Promise.resolve({ items: window.__ytSearchStub(query).map(function (it) { return { id: { videoId: it.id }, snippet: { title: it.title } }; }) })
+            : fetch('https://www.googleapis.com/youtube/v3/search?' + params.toString()).then(function (r) { return r.json(); });
+        run.then(function (data) {
+            if (seq !== duelSearchSeq) return;
+            var items = ((data && data.items) || []).filter(function (i) { return i.id && i.id.videoId; });
+            box.replaceChildren();
+            if (!items.length) { box.appendChild(statusNode('Nada encontrado. Tente outro nome.')); return; }
+            items.forEach(function (item) {
+                var text = U.decodeHtml(item.snippet && item.snippet.title || 'Karaokê');
+                var b = document.createElement('button');
+                b.type = 'button';
+                b.className = 'result-item';
+                var th = item.snippet && item.snippet.thumbnails && (item.snippet.thumbnails.medium || item.snippet.thumbnails.default);
+                if (th && th.url) {
+                    var img = document.createElement('img');
+                    img.src = th.url;
+                    img.alt = '';
+                    b.appendChild(img);
+                }
+                var t = document.createElement('div');
+                t.className = 'title';
+                t.textContent = text;
+                b.appendChild(t);
+                b.addEventListener('click', function () {
+                    gameRef.child('duel/song').set({ t: text, a: '', videoId: item.id.videoId, title: text });
+                    box.replaceChildren();
+                    document.getElementById('dSearchInput').value = '';
+                    showToast('Música escolhida!', 'success');
+                });
+                box.appendChild(b);
+            });
+        }).catch(function () {
+            if (seq === duelSearchSeq) box.replaceChildren(statusNode('Sem conexão para buscar.'));
+        });
+    }
+
+    function fillPhoneAvatar(node, photo) {
+        node.replaceChildren();
+        var src = U.safeDataImage(photo);
+        if (src) {
+            var img = document.createElement('img');
+            img.src = src;
+            img.alt = '';
+            node.appendChild(img);
+        } else {
+            node.textContent = '🎤';
+        }
+    }
+
+    function voteDuel(side) {
+        if (duelState.voted || !duelState.id || !player.id) return;
+        duelState.voted = true;
+        gameRef.child('duel/votes/' + player.id).set(side).then(function () {
+            if (navigator.vibrate) navigator.vibrate([60, 30, 60]);
+            document.getElementById('dVoteBtns').hidden = true;
+            document.getElementById('dText').textContent = 'Voto enviado! Veja o resultado na TV.';
+        }).catch(function () {
+            duelState.voted = false;
+            showToast('O voto não foi enviado', 'error');
+        });
+    }
+
+    // ---------- Qual é a Música no celular ----------
+    var VARIANT_NAMES = { quiz: '🎵 Qual é a música?', artist: '🎙️ Quem canta essa?', hum: '🎶 Cantarola' };
+
+    function setQuizMode(mode) {
+        currentMode = mode || 'karaoke';
+        var alt = !!mode && mode !== 'karaoke';
+        quizMode = alt && mode !== 'duel';
+        document.body.classList.toggle('quiz-mode', alt);
+        if (!quizMode) document.getElementById('quizCard').hidden = true;
+        if (mode !== 'duel') document.getElementById('duelCard').hidden = true;
+        renderInvites(lastQueue);
+    }
+
+    function handleQuiz(q) {
+        var card = document.getElementById('quizCard');
+        if (!q || !quizMode) {
+            card.hidden = true;
+            clearInterval(quizState.timer);
+            return;
+        }
+        card.hidden = false;
+        quizState.last = q;
+        var opts = document.getElementById('qOptions');
+        var result = document.getElementById('qResult');
+        var sing = document.getElementById('qSingBtn');
+        var hint = document.getElementById('qHint');
+        document.getElementById('qRound').textContent = q.phase === 'end' ? 'Fim de jogo' : 'Rodada ' + (q.round || 1) + ' de ' + (q.total || 10);
+        if (q.phase === 'end') {
+            clearInterval(quizState.timer);
+            document.getElementById('qTimer').textContent = '';
+            document.getElementById('qTitle').textContent = '🏆 Quem conhece mais música?';
+            hint.textContent = 'Veja o pódio na TV.';
+            opts.replaceChildren();
+            (q.top || []).forEach(function (row, i) {
+                var d = document.createElement('div');
+                d.className = 'quiz-final';
+                d.textContent = ['🥇', '🥈', '🥉'][i] + ' ' + row.name + ' · ' + row.points + ' pts';
+                opts.appendChild(d);
+            });
+            result.hidden = true;
+            sing.hidden = true;
+            return;
+        }
+        if (q.id !== quizState.id) {
+            quizState.id = q.id;
+            quizState.answered = false;
+            quizState.choice = -1;
+            quizState.seenAt = Date.now();
+            result.hidden = true;
+            sing.hidden = true;
+            var amHummer = q.variant === 'hum' && q.hummerId === player.id;
+            quizState.hummer = amHummer;
+            document.getElementById('qTitle').textContent = VARIANT_NAMES[q.variant] || VARIANT_NAMES.quiz;
+            hint.textContent = q.variant === 'hum'
+                ? (q.question || 'Que música é essa?') + ' Quanto mais rápido, mais pontos.'
+                : (q.variant === 'artist' ? 'Ouça na TV e toque em quem canta.' : 'Ouça na TV e toque na resposta.') + ' Quanto mais rápido, mais pontos.';
+            opts.replaceChildren();
+            if (amHummer) {
+                var secret = document.createElement('div');
+                secret.className = 'hum-secret';
+                var s1 = document.createElement('p');
+                s1.textContent = 'Sua vez de cantarolar! Só você vê:';
+                var s2 = document.createElement('strong');
+                s2.textContent = (q.secret && q.secret.t) || '';
+                var s3 = document.createElement('span');
+                s3.textContent = (q.secret && q.secret.a) || '';
+                var s4 = document.createElement('p');
+                s4.className = 'hum-rule';
+                s4.textContent = 'Cantarole a melodia sem falar a letra. Você ganha 30 pontos por pessoa que acertar.';
+                secret.append(s1, s2, s3, s4);
+                opts.appendChild(secret);
+                hint.textContent = 'Esconda a tela e capriche no "lá-lá-lá" 🎶';
+                if (navigator.vibrate) navigator.vibrate([120, 60, 120]);
+                startQuizTimer(Number(q.seconds) || 40);
+                if (q.phase === 'reveal') showQuizReveal(q);
+                return;
+            }
+            (q.options || []).forEach(function (label, i) {
+                var b = document.createElement('button');
+                b.type = 'button';
+                b.className = 'quiz-btn q' + i;
+                var letter = document.createElement('b');
+                letter.textContent = 'ABCD'[i];
+                var parts = String(label).split(' — ');
+                var t = document.createElement('span');
+                t.textContent = parts[0];
+                if (parts[1]) {
+                    var a = document.createElement('small');
+                    a.textContent = parts[1];
+                    t.appendChild(a);
+                }
+                b.append(letter, t);
+                b.addEventListener('click', function () { answerQuiz(i); });
+                opts.appendChild(b);
+            });
+            if (navigator.vibrate) navigator.vibrate(60);
+            startQuizTimer(Number(q.seconds) || 25);
+        }
+        if (q.phase === 'reveal') showQuizReveal(q);
+    }
+
+    function startQuizTimer(seconds) {
+        var el = document.getElementById('qTimer');
+        clearInterval(quizState.timer);
+        var tick = function () {
+            var left = Math.max(0, Math.ceil(seconds - (Date.now() - quizState.seenAt) / 1000));
+            el.textContent = left + 's';
+            el.classList.toggle('urgent', left <= 5);
+            if (left <= 0) clearInterval(quizState.timer);
+        };
+        tick();
+        quizState.timer = setInterval(tick, 250);
+    }
+
+    function answerQuiz(i) {
+        var q = quizState.last;
+        if (!q || q.phase !== 'playing' || quizState.answered || !player.id) return;
+        quizState.answered = true;
+        quizState.choice = i;
+        var ms = Date.now() - quizState.seenAt;
+        document.querySelectorAll('#qOptions .quiz-btn').forEach(function (b, k) {
+            b.disabled = true;
+            b.classList.toggle('picked', k === i);
+        });
+        document.getElementById('qHint').textContent = 'Resposta enviada! Espere a revelação na TV.';
+        if (navigator.vibrate) navigator.vibrate(30);
+        gameRef.child('quizAnswers/' + q.id + '/' + player.id).set({ choice: i, ms: ms, name: player.name }).catch(function () {
+            quizState.answered = false;
+            showToast('A resposta não foi enviada', 'error');
+            document.querySelectorAll('#qOptions .quiz-btn').forEach(function (b) { b.disabled = false; b.classList.remove('picked'); });
+        });
+    }
+
+    function showQuizReveal(q) {
+        clearInterval(quizState.timer);
+        document.getElementById('qTimer').textContent = '';
+        document.querySelectorAll('#qOptions .quiz-btn').forEach(function (b, k) {
+            b.disabled = true;
+            b.classList.toggle('right', k === q.correct);
+            b.classList.toggle('wrong', k !== q.correct);
+        });
+        var mine = (q.winners || []).filter(function (w) { return w.id === player.id; })[0];
+        if (quizState.hummer) mine = q.hummerPts ? { pts: q.hummerPts } : null;
+        var result = document.getElementById('qResult');
+        result.hidden = false;
+        result.className = 'quiz-result ' + (mine ? 'ok' : 'miss');
+        result.replaceChildren();
+        var big = document.createElement('strong');
+        big.textContent = quizState.hummer
+            ? (mine ? 'Cantarolou bem! +' + mine.pts + ' pontos' : 'Ninguém acertou dessa vez')
+            : (mine ? 'Acertou! +' + mine.pts + ' pontos' : (quizState.answered ? 'Não foi dessa vez' : 'Tempo esgotado'));
+        var line = document.createElement('span');
+        line.textContent = (q.title || '') + ' — ' + (q.artist || '');
+        result.append(big, line);
+        document.getElementById('qTitle').textContent = mine ? '🎉 Mandou bem!' : '🎵 Era essa!';
+        document.getElementById('qHint').textContent = 'A próxima música começa em instantes.';
+        document.getElementById('qSingBtn').hidden = !q.title || player.inQueue;
+        if (mine && navigator.vibrate) navigator.vibrate([60, 40, 60]);
+    }
+
+    async function singQuizSong() {
+        var q = quizState.last;
+        if (!q || !q.title) return;
+        if (player.inQueue) {
+            showToast('Você já está na fila', 'error');
+            return;
+        }
+        var btn = document.getElementById('qSingBtn');
+        btn.disabled = true;
+        btn.textContent = 'Procurando o karaokê...';
+        try {
+            var params = new URLSearchParams({
+                part: 'snippet', maxResults: '1', q: q.title + ' ' + q.artist + ' karaoke',
+                type: 'video', videoEmbeddable: 'true', regionCode: 'BR', key: CFG.youtubeApiKey
+            });
+            var res = await fetch('https://www.googleapis.com/youtube/v3/search?' + params.toString());
+            var data = await res.json();
+            var item = res.ok && data.items && data.items[0];
+            if (!item || !item.id || !item.id.videoId) throw new Error('sem resultado');
+            selectMusic(item.id.videoId, U.decodeHtml(item.snippet.title || q.title));
+            btn.hidden = true;
+        } catch (e) {
+            showToast('Não achei o karaokê dessa. Procure em Quero cantar.', 'error');
+        }
+        btn.disabled = false;
+        btn.textContent = '🎤 Quero cantar essa!';
     }
 
     function renderScores(scores) {
@@ -893,6 +1532,7 @@
             var pts = document.createElement('div');
             pts.className = 'pts';
             pts.textContent = row.points + ' pts';
+            if (row.songs > 1) name.textContent = row.name + ' (' + row.songs + ' músicas)';
             item.append(name, pts);
             list.appendChild(item);
         });

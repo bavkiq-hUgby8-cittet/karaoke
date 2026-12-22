@@ -21,17 +21,6 @@
     var endingVote = false;
     var overlayOpen = false;
     var toastTimer = null;
-    var introTimer = null;
-    var introShowing = false;
-    var resultShowing = false;
-    var pendingLoad = null;
-    var lastResultSeen = null;
-    var resultTimer = null;
-    var lastIntroId = null;
-    var participantsN = 0;
-    var participantsMap = {};
-    var applauseBy = {};
-    var lastScores = null;
 
     document.addEventListener('DOMContentLoaded', init);
     document.addEventListener('visibilitychange', function () {
@@ -47,22 +36,8 @@
         document.getElementById('btnSkip').addEventListener('click', skipSinger);
         document.getElementById('btnReset').addEventListener('click', resetAll);
         document.getElementById('playOverlayBtn').addEventListener('click', playVideo);
-        // Clique direto no vídeo (no anúncio ou no play do YouTube): some o nosso aviso.
-        window.addEventListener('blur', function () {
-            setTimeout(function () {
-                var el = document.activeElement;
-                if (el && el.tagName === 'IFRAME') hidePlayOverlay();
-            }, 0);
-        });
         document.getElementById('copyLink').addEventListener('click', copyLink);
-        document.getElementById('btnStage').addEventListener('click', toggleStage);
-        window.addEventListener('resize', fitFrame);
-        if (window.ResizeObserver) new ResizeObserver(fitFrame).observe(document.getElementById('screenFit'));
-        var de = document.documentElement;
-        if (!de.requestFullscreen && !de.webkitRequestFullscreen) {
-            document.body.classList.add('no-fs');
-            document.getElementById('startFs').checked = false;
-        }
+        window.addEventListener('resize', resizePlayer);
 
         var sala = U.roomId();
         if (sala) {
@@ -84,45 +59,7 @@
         document.getElementById('tutorial').classList.add('hidden');
         document.getElementById('app').classList.add('active');
         generateQR();
-        var wantFs = document.getElementById('startFs').checked;
-        try { localStorage.setItem('karaoke_fs', wantFs ? '1' : '0'); } catch (e) {}
-        if (wantFs) enterFullscreen();
-        try { if (localStorage.getItem('karaoke_palco') === '1') setStage(true); } catch (e) {}
-        fitFrame();
-        setTimeout(fitFrame, 300);
-    }
-
-    // A moldura do vídeo fica sempre em 16:9, do maior tamanho que cabe, em qualquer tela.
-    function fitFrame() {
-        var box = document.getElementById('screenFit');
-        var frame = document.getElementById('videoWrapper');
-        if (!box || !frame) return;
-        var stacked = window.matchMedia && window.matchMedia('(max-width: 760px), (max-aspect-ratio: 4/5)').matches;
-        if (stacked) {
-            frame.style.width = '';
-            frame.style.height = '';
-        } else {
-            var w = box.clientWidth;
-            var h = box.clientHeight;
-            if (!w || !h) return;
-            var fw = Math.min(w, h * 16 / 9);
-            frame.style.width = Math.floor(fw) + 'px';
-            frame.style.height = Math.floor(fw * 9 / 16) + 'px';
-        }
-        resizePlayer();
-    }
-
-    function setStage(on) {
-        document.body.classList.toggle('palco', !!on);
-        var b = document.getElementById('btnStage');
-        b.setAttribute('aria-pressed', on ? 'true' : 'false');
-        b.querySelector('.lbl').textContent = on ? 'Mostrar fila' : 'Vídeo grande';
-        try { localStorage.setItem('karaoke_palco', on ? '1' : '0'); } catch (e) {}
-        setTimeout(fitFrame, 30);
-    }
-
-    function toggleStage() {
-        setStage(!document.body.classList.contains('palco'));
+        try { if (localStorage.getItem('karaoke_fs') === '1') enterFullscreen(); } catch (e) {}
     }
 
     // ---- UX da TV: tocar/pausar, atalhos, tela cheia, cursor, confirmações ----
@@ -172,8 +109,7 @@
         var b = document.getElementById('btnFullscreen');
         b.setAttribute('aria-pressed', on ? 'true' : 'false');
         b.querySelector('.lbl').textContent = on ? 'Sair da tela cheia' : 'Tela cheia';
-        document.body.classList.toggle('fs', on);
-        setTimeout(fitFrame, 150);
+        setTimeout(resizePlayer, 150);
     }
 
     function wake() {
@@ -239,14 +175,8 @@
                 if (t && t.tagName === 'BUTTON' && k === ' ') return;
                 e.preventDefault(); togglePlay();
             }
-            else if (k === 'm') { e.preventDefault(); if (window.KaraokeModes) window.KaraokeModes.openMenu(); }
-            else if (quizOn() && (k === 'n' || k === 'v')) {
-                e.preventDefault();
-                if (k === 'n') window.KaraokeModes.next(); else window.KaraokeModes.reveal();
-            }
             else if (k === 'v') { e.preventDefault(); startVoting(); }
             else if (k === 'n') { e.preventDefault(); skipSinger(); }
-            else if (k === 'p') { e.preventDefault(); toggleStage(); }
         });
     }
 
@@ -274,16 +204,10 @@
         gameRef.child('voting').on('value', function (snap) {
             handleVoting(snap.val());
         }, onErr);
-        gameRef.child('lastResult').on('value', function (snap) {
-            handleResult(snap.val());
-        });
         gameRef.child('participants').on('value', function (snap) {
             var val = snap.val();
             var n = val ? Object.keys(val).length : 0;
-            participantsN = n;
-            participantsMap = val || {};
             document.getElementById('participantsCount').textContent = '👥 ' + n;
-            updateApplauseMeter();
         }, onErr);
         gameRef.child('reactions').on('child_added', function (snap) {
             var data = snap.val();
@@ -294,9 +218,8 @@
             showReaction(data);
             snap.ref.remove();
         });
-        gameRef.child('applauseBy').on('value', function (snap) {
-            applauseBy = snap.val() || {};
-            applauseTotal = cappedApplause(applauseBy, currentSinger && U.playerKey(currentSinger));
+        gameRef.child('applause').on('value', function (snap) {
+            applauseTotal = Number(snap.val()) || 0;
             updateApplauseMeter();
         });
         gameRef.child('photos').on('child_added', function (snap) {
@@ -321,24 +244,24 @@
         link.textContent = url.replace(/^https?:\/\//, '').replace(/^([^/]+)\/.*?([^/]+\/[^/?]+(\?.*)?)$/, function (m, host, tail) {
             return host.split('.')[0] + '…/' + tail;
         });
-        var imgs = ['qrcode', 'qrBig', 'qrMini'].map(function (id) { return document.getElementById(id); });
+        var img = document.getElementById('qrcode');
         if (typeof QRCode === 'undefined' || !QRCode.toDataURL) {
-            imgs[0].alt = 'QR Code indisponível. Use o link.';
+            img.alt = 'QR Code indisponível. Use o link abaixo.';
             showToast('Não foi possível gerar o QR Code. Use o link.', 'error');
             return;
         }
         QRCode.toDataURL(url, {
-            width: 600,
+            width: 320,
             margin: 1,
-            errorCorrectionLevel: 'M',
-            color: { dark: '#160733', light: '#ffffff' }
+            color: { dark: '#10002b', light: '#ffffff' }
         }, function (err, dataUrl) {
             if (err || !dataUrl) {
-                imgs[0].alt = 'QR Code indisponível. Use o link.';
+                img.alt = 'QR Code indisponível. Use o link abaixo.';
                 showToast('Não foi possível gerar o QR Code. Use o link.', 'error');
                 return;
             }
-            imgs.forEach(function (img) { if (img) img.src = dataUrl; });
+            img.src = dataUrl;
+            img.alt = 'QR Code para entrar no karaokê';
         });
     }
 
@@ -414,77 +337,8 @@
             return;
         }
         meter.hidden = false;
-        var countEl = document.getElementById('applauseCount');
-        if (countEl.textContent !== String(applauseTotal) && applauseTotal > 0) {
-            meter.classList.remove('bump');
-            void meter.offsetWidth;
-            meter.classList.add('bump');
-        }
-        countEl.textContent = String(applauseTotal);
-        document.getElementById('applauseFill').style.width = Math.round(100 * Math.min(1, applauseTotal / applauseTarget())) + '%';
-    }
-
-    // ---------- Duelo pedido no Karaokê normal (convite aceito no celular) ----------
-    var DUEL_TURN_SECONDS = 20;
-    var qd = { itemId: null, turn: 'a', elapsed: 0, last: 0, timer: null };
-
-    function isDuelItem(item) {
-        return !!(item && item.partner && item.partner.id && item.partnerStatus === 'accepted');
-    }
-
-    function duelLabel(item) {
-        return (item.name || 'Sem nome') + ' ⚔️ ' + (item.partner.name || 'Alguém');
-    }
-
-    function syncQueueDuel() {
-        var want = isDuelItem(currentSinger) && hasPlayed && !quizOn();
-        if (!want) { stopQueueDuel(); return; }
-        if (qd.itemId === currentSinger.id && qd.timer) return;
-        qd.itemId = currentSinger.id;
-        qd.turn = 'a';
-        qd.elapsed = 0;
-        qd.last = Date.now();
-        gameRef.child('queue/' + qd.itemId + '/turn').set('a');
-        renderQueueDuelBanner();
-        document.getElementById('duelBanner').hidden = false;
-        clearInterval(qd.timer);
-        qd.timer = setInterval(function () {
-            var now = Date.now();
-            if (isPlaying) qd.elapsed += (now - qd.last) / 1000;
-            qd.last = now;
-            var left = Math.max(0, DUEL_TURN_SECONDS - qd.elapsed);
-            document.getElementById('duelTurnFill').style.width = (100 * left / DUEL_TURN_SECONDS) + '%';
-            if (left <= 0) swapQueueDuel();
-        }, 200);
-    }
-
-    function swapQueueDuel() {
-        if (!qd.timer || !currentSinger) return;
-        qd.turn = qd.turn === 'a' ? 'b' : 'a';
-        qd.elapsed = 0;
-        gameRef.child('queue/' + qd.itemId + '/turn').set(qd.turn);
-        renderQueueDuelBanner();
-    }
-
-    function renderQueueDuelBanner() {
-        var item = currentSinger;
-        if (!item || !isDuelItem(item)) return;
-        var sides = { a: { name: item.name, photo: item.photo }, b: item.partner };
-        ['a', 'b'].forEach(function (k) {
-            var side = document.getElementById('duelSide' + k.toUpperCase());
-            fillAvatar(side.querySelector('.d-av'), sides[k].photo);
-            side.querySelector('.d-name').textContent = sides[k].name || '';
-            side.classList.toggle('turn', qd.turn === k);
-        });
-        document.getElementById('duelTurnText').textContent = 'Vez de ' + (sides[qd.turn].name || '');
-    }
-
-    function stopQueueDuel() {
-        if (!qd.timer && !qd.itemId) return;
-        clearInterval(qd.timer);
-        qd.timer = null;
-        qd.itemId = null;
-        if (!quizOn()) document.getElementById('duelBanner').hidden = true;
+        document.getElementById('applauseCount').textContent = String(applauseTotal);
+        document.getElementById('applauseFill').style.width = Math.min(100, applauseTotal / 5) + '%';
     }
 
     function renderQueue(queue) {
@@ -504,23 +358,14 @@
             return;
         }
 
-        var shown = items.slice(0, 6);
-        shown.forEach(function (item, index) {
+        items.forEach(function (item, index) {
             list.appendChild(queueRow(item, index));
         });
-        if (items.length > shown.length) {
-            var more = document.createElement('div');
-            more.className = 'more-line';
-            more.textContent = '+ ' + (items.length - shown.length) + ' na fila';
-            list.appendChild(more);
-        }
 
         var first = items[0];
         var singerChanged = currentSinger && currentSinger.id !== first.id;
         if (singerChanged) {
             gameRef.child('applause').set(0);
-            gameRef.child('applauseBy').remove();
-            applauseBy = {};
             gameRef.child('photos').remove();
             photos = [];
             applauseTotal = 0;
@@ -531,23 +376,18 @@
         currentSinger = first;
         renderSinger(first);
         updateApplauseMeter();
-        if (singerChanged) stopQueueDuel();
-        syncQueueDuel();
 
-        if (first.videoId && first.videoId !== loadedVideoId) whenStageFree(function () {
-            if (currentSinger && currentSinger.id === first.id) loadVideo(first.videoId);
-        });
+        if (first.videoId && first.videoId !== loadedVideoId) loadVideo(first.videoId);
         else if (!first.videoId) clearVideo();
     }
 
     function queueRow(item, index) {
         var row = document.createElement('div');
-        row.className = 'queue-item' + (index === 0 ? ' now' : '');
+        row.className = 'queue-item';
 
         var pos = document.createElement('div');
         pos.className = 'position';
-        pos.textContent = index === 0 ? '🎤' : String(index);
-        if (index === 0) pos.title = 'No palco';
+        pos.textContent = String(index + 1);
 
         var avatar = document.createElement('div');
         avatar.className = 'avatar';
@@ -586,128 +426,47 @@
         return row;
     }
 
-    function avatarNode(className, photo, fallback) {
-        var node = document.createElement('div');
-        node.className = className;
-        fillAvatar(node, photo, fallback);
-        return node;
-    }
-
-    function fillAvatar(node, photo, fallback) {
-        node.replaceChildren();
-        var src = U.safeDataImage(photo);
-        if (src) {
-            var img = document.createElement('img');
-            img.src = src;
-            img.alt = '';
-            node.appendChild(img);
-        } else {
-            node.textContent = fallback || '🎤';
-        }
-    }
-
     function renderSinger(item) {
         var card = document.getElementById('singerCard');
         card.className = 'singer-card';
         card.replaceChildren();
 
+        var avatar = document.createElement('div');
+        avatar.className = 'singer-avatar';
+        var photo = U.safeDataImage(item.photo);
+        if (photo) {
+            var img = document.createElement('img');
+            img.src = photo;
+            img.alt = '';
+            avatar.appendChild(img);
+        } else {
+            avatar.textContent = '🎤';
+        }
+
         var info = document.createElement('div');
         info.className = 'singer-info';
         var label = document.createElement('div');
         label.className = 'label';
-        label.textContent = isDuelItem(item) ? '⚔️ Duelo no palco' : 'Ao vivo no palco';
+        label.textContent = 'Cantando';
         var name = document.createElement('div');
         name.className = 'name';
-        name.textContent = isDuelItem(item) ? duelLabel(item) : (item.name || 'Sem nome');
+        name.textContent = item.name || 'Sem nome';
         var song = document.createElement('div');
         song.className = 'song';
-        song.textContent = U.decodeHtml(item.song || 'Escolhendo a música...');
+        song.textContent = U.decodeHtml(item.song || '');
         info.append(label, name, song);
-        card.append(avatarNode('singer-avatar', item.photo), info);
+        card.append(avatar, info);
         document.getElementById('placeholder').classList.add('hidden');
-
-        if (item.id !== lastIntroId) {
-            lastIntroId = item.id;
-            showIntro(item);
-        }
-    }
-
-    // Cartão "Agora no palco" quando muda o cantor. O vídeo só começa depois dele.
-    function showIntro(item) {
-        if (resultShowing || quizOn()) {
-            whenStageFree(function () {
-                if (currentSinger && currentSinger.id === item.id) showIntro(item);
-            }, true);
-            return;
-        }
-        var card = document.getElementById('introCard');
-        fillAvatar(document.getElementById('introAvatar'), item.photo);
-        document.getElementById('introName').textContent = isDuelItem(item) ? duelLabel(item) : (item.name || 'Sem nome');
-        document.getElementById('introEyebrow').textContent = isDuelItem(item) ? 'Duelo no palco' : 'Agora no palco';
-        document.getElementById('introSong').textContent = U.decodeHtml(item.song || '');
-        card.classList.remove('out');
-        card.hidden = false;
-        introShowing = true;
-        clearTimeout(introTimer);
-        introTimer = setTimeout(function () {
-            card.classList.add('out');
-            introTimer = setTimeout(function () {
-                card.hidden = true;
-                card.classList.remove('out');
-                introShowing = false;
-                runPending();
-            }, 600);
-        }, 3600);
-    }
-
-    function hideIntro() {
-        clearTimeout(introTimer);
-        var card = document.getElementById('introCard');
-        card.hidden = true;
-        card.classList.remove('out');
-        introShowing = false;
-    }
-
-    var pendingIntro = null;
-    function quizOn() { return !!(window.KaraokeModes && window.KaraokeModes.busy()); }
-
-    function whenStageFree(fn, isIntro) {
-        if (!introShowing && !resultShowing && !quizOn()) { fn(); return; }
-        if (isIntro) pendingIntro = fn; else pendingLoad = fn;
-    }
-
-    function runPending() {
-        if (introShowing || resultShowing || quizOn()) return;
-        if (pendingIntro) {
-            var i = pendingIntro;
-            pendingIntro = null;
-            i();
-            if (introShowing) return;
-        }
-        if (pendingLoad) {
-            var f = pendingLoad;
-            pendingLoad = null;
-            f();
-        }
     }
 
     function clearStage() {
-        stopQueueDuel();
         currentSinger = null;
         loadedVideoId = null;
         wantedVideoId = null;
         hasPlayed = false;
         var card = document.getElementById('singerCard');
         card.className = 'singer-card empty';
-        card.replaceChildren();
-        var line = document.createElement('span');
-        line.className = 'empty-line';
-        line.textContent = '🎤 Ninguém cantando ainda. Peça sua música pelo celular!';
-        card.appendChild(line);
-        lastIntroId = null;
-        pendingLoad = null;
-        pendingIntro = null;
-        hideIntro();
+        card.textContent = '🎤 Nenhum cantor';
         document.getElementById('placeholder').classList.remove('hidden');
         document.getElementById('applauseMeter').hidden = true;
         hidePlayOverlay();
@@ -882,7 +641,6 @@
         if (event.data === YT.PlayerState.PLAYING) {
             hasPlayed = true;
             setPlaying(true);
-            syncQueueDuel();
             setVoteAttention(false);
             hidePlayOverlay();
             hideVideoError();
@@ -892,8 +650,6 @@
             setPlaying(false);
             if (currentSinger) setVoteAttention(true);
             hidePlayOverlay();
-            if (quizOn()) { window.KaraokeModes.videoEnded(); return; }
-            stopQueueDuel();
             if (currentSinger && !votingActive && !endingVote) startVoting();
         }
     }
@@ -942,8 +698,6 @@
     }
 
     function renderScores(scores) {
-        lastScores = scores;
-        if (quizOn()) return;
         var list = document.getElementById('scoreboard');
         var rows = U.scoreRows(scores);
         list.replaceChildren();
@@ -951,45 +705,28 @@
             list.appendChild(emptyState('⭐', 'Sem pontuações'));
             return;
         }
-        var podium = document.createElement('div');
-        podium.className = 'podium';
         var medals = ['🥇', '🥈', '🥉'];
-        for (var p = 0; p < 3; p++) {
-            var row = rows[p];
-            var step = document.createElement('div');
-            step.className = 'step p' + (p + 1) + (row ? '' : ' vacant');
-            var medal = document.createElement('div');
-            medal.className = 'medal';
-            medal.textContent = medals[p];
-            var who = document.createElement('div');
-            who.className = 'who';
-            who.textContent = row ? row.name : '–';
-            var block = document.createElement('div');
-            block.className = 'block';
-            block.textContent = row ? String(row.points) : '';
-            step.append(medal, who, block);
-            if (row && row.songs > 1) {
-                var sub = document.createElement('div');
-                sub.className = 'sub';
-                sub.textContent = row.songs + ' músicas';
-                step.appendChild(sub);
-            }
-            podium.appendChild(step);
-        }
-        list.appendChild(podium);
-        rows.slice(3, 10).forEach(function (row, i) {
+        rows.forEach(function (row, index) {
             var item = document.createElement('div');
             item.className = 'score-item';
-            var rank = document.createElement('div');
-            rank.className = 'rank';
-            rank.textContent = String(i + 4);
+            if (index < 3) {
+                var medal = document.createElement('span');
+                medal.className = 'medal';
+                medal.textContent = medals[index];
+                item.appendChild(medal);
+            } else {
+                var rank = document.createElement('div');
+                rank.className = 'rank';
+                rank.textContent = String(index + 1);
+                item.appendChild(rank);
+            }
             var name = document.createElement('div');
             name.className = 'name';
             name.textContent = row.name;
             var pts = document.createElement('div');
             pts.className = 'pts';
             pts.textContent = row.points + ' pts';
-            item.append(rank, name, pts);
+            item.append(name, pts);
             list.appendChild(item);
         });
     }
@@ -1014,12 +751,7 @@
                 singerName: singer.name || 'Cantor',
                 singerPhoto: U.safeDataImage(singer.photo) || null,
                 singerSong: U.decodeHtml(singer.song || ''),
-                applause: cappedApplause(applauseBy, U.playerKey(singer)),
-                audience: audienceSize(),
-                duel: isDuelItem(singer) || null,
-                partnerId: isDuelItem(singer) ? singer.partner.id : null,
-                partnerName: isDuelItem(singer) ? (singer.partner.name || 'Alguém') : null,
-                partnerPhoto: isDuelItem(singer) ? (U.safeDataImage(singer.partner.photo) || null) : null,
+                applause: applauseTotal,
                 active: true,
                 startTime: firebase.database.ServerValue.TIMESTAMP
             };
@@ -1042,36 +774,17 @@
         }).filter(function (n) { return !isNaN(n); });
         var count = values.length;
         var avg = count ? values.reduce(function (a, b) { return a + b; }, 0) / count : 0;
-        if (voting.duel) {
-            var t = duelTally(voting);
-            document.getElementById('statVotes').textContent = String(t.a + t.b);
-            document.getElementById('statAvg').textContent = t.a + ' x ' + t.b;
-        } else {
-            document.getElementById('statVotes').textContent = String(count);
-            document.getElementById('statAvg').textContent = count ? avg.toFixed(1) : '–';
-        }
-        document.querySelector('#statAvg + .label').textContent = voting.duel ? '⚔️ A x B' : '⭐ Média';
+        document.getElementById('statVotes').textContent = String(count);
+        document.getElementById('statAvg').textContent = count ? avg.toFixed(1) : '–';
         document.getElementById('statApplause').textContent = String(voting.applause || 0);
         if (!overlayOpen && voting.startTime) openVotingOverlay(voting);
-    }
-
-    function duelTally(voting) {
-        var t = { a: 0, b: 0 };
-        Object.keys(voting.votes || {}).forEach(function (k) {
-            if (k === voting.playerId || k === voting.partnerId) return;
-            if (voting.votes[k] === 'a' || voting.votes[k] === 'b') t[voting.votes[k]] += 1;
-        });
-        return t;
     }
 
     function openVotingOverlay(voting) {
         overlayOpen = true;
         endingVote = false;
         document.getElementById('votingOverlay').classList.add('show');
-        document.getElementById('votingAlert').textContent = voting.duel ? 'Quem cantou melhor? Vote A ou B no celular!' : 'Vote no celular!';
-        document.getElementById('votingSinger').textContent = voting.duel
-            ? 'A · ' + (voting.singerName || '') + ' ⚔️ B · ' + (voting.partnerName || '')
-            : (voting.singerName || '');
+        document.getElementById('votingSinger').textContent = voting.singerName || '';
         document.getElementById('votingSong').textContent = U.decodeHtml(voting.singerSong || '');
         startSlideshow();
 
@@ -1087,10 +800,6 @@
             var remaining = Math.max(0, total - elapsed);
             timerEl.textContent = String(remaining);
             timerEl.classList.toggle('urgent', remaining <= 5);
-            var exact = Math.max(0, total - alreadyElapsed - (Date.now() - localStart) / 1000);
-            var ring = document.getElementById('votingRing');
-            ring.style.strokeDashoffset = String(326.73 * (1 - exact / total));
-            ring.classList.toggle('urgent', remaining <= 5);
             if (remaining <= 0) finishVoting();
         };
         voteTick = tick;
@@ -1150,16 +859,14 @@
         }).then(function (res) {
             if (!res.committed || !closed) return null;
             var voting = closed;
-            if (voting.duel) return finishQueueDuel(voting);
             var values = Object.keys(voting.votes || {}).map(function (key) {
                 return Number(voting.votes[key]);
             }).filter(function (n) { return !isNaN(n); });
             var voteCount = values.length;
             var voteAvg = voteCount ? values.reduce(function (a, b) { return a + b; }, 0) / voteCount : 0;
-            var sc = KaraokeScore.performance(voteAvg, voteCount, Number(voting.applause) || 0, Number(voting.audience) || 1);
-            var applauseScore = sc.applause;
-            var voteScore = sc.stars;
-            var totalScore = sc.total;
+            var applauseScore = Math.min(50, Math.round((Number(voting.applause) || 0) / 10));
+            var voteScore = Math.round(voteAvg * 10);
+            var totalScore = applauseScore + voteScore;
             var name = voting.singerName || 'Cantor';
             var updates = {};
             updates.lastResult = {
@@ -1168,23 +875,25 @@
                 singerPhoto: U.safeDataImage(voting.singerPhoto) || null,
                 singerSong: voting.singerSong || '',
                 applause: Number(voting.applause) || 0,
-                applauseScore: applauseScore,
-                voteScore: voteScore,
                 voteAvg: voteAvg.toFixed(1),
                 voteCount: voteCount,
                 totalScore: totalScore,
                 finishedAt: Date.now()
             };
             updates.applause = 0;
-            updates.applauseBy = null;
             updates.photos = null;
             if (voting.singerId) updates['queue/' + voting.singerId] = null;
 
             var writes = [gameRef.update(updates)];
-            writes.push(gameRef.child('scores/' + U.scoreKey(name)).transaction(function (current) {
-                return KaraokeScore.bestOf(current, name, totalScore);
-            }));
-            return Promise.all(writes);
+            if (totalScore > 0) {
+                writes.push(gameRef.child('scores/' + U.scoreKey(name)).transaction(function (current) {
+                    var prev = typeof current === 'number' ? current : (current && current.points) || 0;
+                    return { name: name, points: prev + totalScore };
+                }));
+            }
+            return Promise.all(writes).then(function () {
+                showToast(name + ': ' + totalScore + ' pts', 'success');
+            });
         }).catch(function (err) {
             console.error(err);
             showToast('Erro ao encerrar a votação', 'error');
@@ -1195,46 +904,6 @@
         });
     }
 
-    function finishQueueDuel(voting) {
-        var t = duelTally(voting);
-        var winner = t.a === t.b ? 'tie' : (t.a > t.b ? 'a' : 'b');
-        var sides = {
-            a: { name: voting.singerName || 'Cantor', photo: U.safeDataImage(voting.singerPhoto) || null },
-            b: { name: voting.partnerName || 'Alguém', photo: U.safeDataImage(voting.partnerPhoto) || null }
-        };
-        var pts = winner === 'tie' ? { a: 70, b: 70 } : (winner === 'a' ? { a: 100, b: 40 } : { a: 40, b: 100 });
-        var updates = {};
-        updates.lastResult = {
-            duel: true,
-            winner: winner,
-            a: sides.a,
-            b: sides.b,
-            votesA: t.a,
-            votesB: t.b,
-            pointsA: pts.a,
-            pointsB: pts.b,
-            singerName: winner === 'tie' ? 'Empate!' : sides[winner].name,
-            singerPhoto: winner === 'tie' ? null : sides[winner].photo,
-            singerSong: voting.singerSong || '',
-            applause: Number(voting.applause) || 0,
-            voteCount: t.a + t.b,
-            totalScore: winner === 'tie' ? 70 : 100,
-            finishedAt: Date.now()
-        };
-        updates.applause = 0;
-        updates.applauseBy = null;
-        updates.photos = null;
-        if (voting.singerId) updates['queue/' + voting.singerId] = null;
-        var writes = [gameRef.update(updates)];
-        ['a', 'b'].forEach(function (k) {
-            var name = sides[k].name;
-            writes.push(gameRef.child('scores/' + U.scoreKey(name)).transaction(function (current) {
-                return KaraokeScore.bestOf(current, name, pts[k]);
-            }));
-        });
-        return Promise.all(writes);
-    }
-
     function closeVotingOverlay() {
         overlayOpen = false;
         endingVote = false;
@@ -1242,152 +911,6 @@
         clearInterval(votingTimer);
         clearInterval(slideTimer);
         document.getElementById('votingOverlay').classList.remove('show');
-    }
-
-    // Aplausos: cada pessoa conta no máximo 30 toques; quem canta não conta.
-    function cappedApplause(by, singerKey) {
-        var sum = 0;
-        Object.keys(by || {}).forEach(function (k) {
-            if (singerKey && k === singerKey) return;
-            sum += Math.max(0, Math.min(KaraokeScore.TAP_CAP, Number(by[k]) || 0));
-        });
-        return sum;
-    }
-
-    function audienceSize() {
-        return Math.max(1, participantsN - 1);
-    }
-
-    function applauseTarget() {
-        return audienceSize() * KaraokeScore.TAP_FULL;
-    }
-
-    // Resultado na TV: aparece em todas as TVs abertas quando a votação fecha.
-    function handleResult(result) {
-        if (!result || !result.finishedAt) return;
-        var key = String(result.finishedAt) + '|' + (result.singerName || '');
-        if (lastResultSeen === null) {
-            lastResultSeen = key;
-            if (Date.now() - result.finishedAt > 15000) return;
-        } else if (key === lastResultSeen) {
-            return;
-        }
-        lastResultSeen = key;
-        showResult(result);
-    }
-
-    function showResult(result) {
-        var overlay = document.getElementById('resultOverlay');
-        fillAvatar(document.getElementById('resultAvatar'), result.singerPhoto);
-        document.getElementById('resultName').textContent = result.singerName || 'Cantor';
-        document.getElementById('resultSong').textContent = U.decodeHtml(result.singerSong || '');
-        var avg = Number(result.voteAvg) || 0;
-        var stars = document.getElementById('resultStars');
-        stars.replaceChildren();
-        for (var i = 1; i <= 5; i++) {
-            var st = document.createElement('span');
-            st.textContent = '⭐';
-            if (i > Math.round(avg)) st.className = 'off';
-            stars.appendChild(st);
-        }
-        document.getElementById('resultEyebrow').textContent = result.duel ? '⚔️ Resultado do duelo' : 'Que performance!';
-        if (result.duel) {
-            stars.replaceChildren();
-            document.getElementById('resultName').textContent = result.winner === 'tie' ? 'Empate!' : (result.singerName || '') + ' venceu!';
-            if (result.winner === 'tie') fillAvatar(document.getElementById('resultAvatar'), null, '🤝');
-        }
-        var votes = Number(result.voteCount) || 0;
-        var detail = result.duel
-            ? '⚔️ ' + ((result.a && result.a.name) || '') + ' ' + (Number(result.votesA) || 0) + ' x ' + (Number(result.votesB) || 0) + ' ' + ((result.b && result.b.name) || '') +
-              (result.winner === 'tie' ? '  ·  os dois levam 70 pts' : '  ·  vencedor 100 pts, quem perdeu 40')
-            : votes
-            ? '⭐ ' + votes + (votes === 1 ? ' voto' : ' votos') + ', média ' + avg.toFixed(1).replace('.', ',')
-            : '⭐ sem votos';
-        if (!result.duel) {
-            if (typeof result.voteScore === 'number') detail += ' = ' + result.voteScore + ' pts';
-            detail += '  ·  👏 ' + (Number(result.applause) || 0) + ' aplausos';
-            if (typeof result.applauseScore === 'number') detail += ' = ' + result.applauseScore + ' pts';
-        }
-        document.getElementById('resultDetail').textContent = detail;
-        overlay.classList.remove('out');
-        overlay.hidden = false;
-        resultShowing = true;
-        countUp(document.getElementById('resultScore'), Number(result.totalScore) || 0, 1600);
-        confetti(document.getElementById('confetti'), 4200);
-        clearTimeout(resultTimer);
-        resultTimer = setTimeout(function () {
-            overlay.classList.add('out');
-            resultTimer = setTimeout(function () {
-                overlay.hidden = true;
-                overlay.classList.remove('out');
-                resultShowing = false;
-                runPending();
-            }, 600);
-        }, 5600);
-    }
-
-    function countUp(el, target, ms) {
-        var start = performance.now();
-        var step = function (now) {
-            var t = Math.min(1, (now - start) / ms);
-            var eased = 1 - Math.pow(1 - t, 3);
-            el.textContent = String(Math.round(target * eased));
-            if (t < 1) requestAnimationFrame(step);
-        };
-        el.textContent = '0';
-        requestAnimationFrame(step);
-    }
-
-    function confetti(canvas, ms) {
-        if (!canvas || !canvas.getContext) return;
-        if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-        var ctx = canvas.getContext('2d');
-        if (!ctx) return;
-        var dpr = Math.min(2, window.devicePixelRatio || 1);
-        var W = canvas.clientWidth || window.innerWidth;
-        var H = canvas.clientHeight || window.innerHeight;
-        canvas.width = W * dpr;
-        canvas.height = H * dpr;
-        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-        var colors = ['#ffc83d', '#ff2e88', '#7c3aed', '#22e4ff', '#2df5b0', '#ffffff'];
-        var unit = Math.max(6, H / 120);
-        var parts = [];
-        for (var i = 0; i < 180; i++) {
-            var fromLeft = i % 2 === 0;
-            parts.push({
-                x: fromLeft ? -10 : W + 10,
-                y: H * (0.55 + Math.random() * 0.35),
-                vx: (fromLeft ? 1 : -1) * (W / 90) * (0.5 + Math.random()),
-                vy: -(H / 60) * (0.6 + Math.random() * 0.8),
-                r: Math.random() * Math.PI,
-                vr: (Math.random() - 0.5) * 0.3,
-                w: unit * (0.6 + Math.random() * 0.8),
-                h: unit * (0.3 + Math.random() * 0.4),
-                c: colors[i % colors.length]
-            });
-        }
-        var start = performance.now();
-        var frame = function (now) {
-            var t = now - start;
-            ctx.clearRect(0, 0, W, H);
-            parts.forEach(function (p) {
-                p.vy += H / 2600;
-                p.vx *= 0.99;
-                p.x += p.vx;
-                p.y += p.vy;
-                p.r += p.vr;
-                ctx.save();
-                ctx.translate(p.x, p.y);
-                ctx.rotate(p.r);
-                ctx.globalAlpha = Math.max(0, 1 - t / ms);
-                ctx.fillStyle = p.c;
-                ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
-                ctx.restore();
-            });
-            if (t < ms) requestAnimationFrame(frame);
-            else ctx.clearRect(0, 0, W, H);
-        };
-        requestAnimationFrame(frame);
     }
 
     function skipSinger() {
@@ -1405,7 +928,6 @@
         var updates = {};
         updates['queue/' + currentSinger.id] = null;
         updates.applause = 0;
-        updates.applauseBy = null;
         updates.photos = null;
         updates.voting = { active: false };
         photos = [];
@@ -1427,27 +949,6 @@
             showToast('Não foi possível resetar', 'error');
         });
     }
-
-    window.KaraokeTV = {
-        ref: function () { return gameRef; },
-        pauseVideo: function () { pauseVideo(); },
-        fillAvatar: fillAvatar,
-        confetti: function (ms) { confetti(document.getElementById('confetti'), ms); },
-        showToast: function (m, t) { showToast(m, t); },
-        renderScores: function () { renderScores(lastScores); },
-        emptyState: emptyState,
-        fitFrame: function () { fitFrame(); },
-        resume: function () {
-            runPending();
-            if (!quizOn() && currentSinger && currentSinger.videoId && loadedVideoId !== currentSinger.videoId) loadVideo(currentSinger.videoId);
-            if (!currentSinger) document.getElementById('placeholder').classList.remove('hidden');
-        },
-        participants: function () { return participantsMap; },
-        playVideoId: function (id) { hideIntro(); document.getElementById('placeholder').classList.add('hidden'); loadVideo(id); },
-        playVideo: function () { playVideo(); },
-        stopVideo: function () { clearVideo(); if (!currentSinger) document.getElementById('placeholder').classList.remove('hidden'); else { loadedVideoId = null; } },
-        isPlaying: function () { return isPlaying; }
-    };
 
     function showToast(message, type) {
         var toast = document.getElementById('toast');
