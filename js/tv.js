@@ -235,6 +235,12 @@
             if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA')) return;
             var k = e.key.toLowerCase();
             if (k === 'f') { e.preventDefault(); toggleFullscreen(); }
+            else if ((k === ' ' || k === 'enter') && window.KaraokeModes && window.KaraokeModes.waiting()) {
+                // Tela de entrada do jogo: Espaço ou OK do controle também iniciam.
+                if (e.repeat) { e.preventDefault(); return; }
+                if (t && (t.tagName === 'BUTTON' || t.tagName === 'A')) return;
+                e.preventDefault(); window.KaraokeModes.next();
+            }
             else if (k === ' ' || k === 'k') {
                 if (t && t.tagName === 'BUTTON' && k === ' ') return;
                 e.preventDefault(); togglePlay();

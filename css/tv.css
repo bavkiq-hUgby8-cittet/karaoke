@@ -840,3 +840,27 @@ body.alt-mode .screen-col { grid-template-rows: minmax(0, 1fr); }
 }
 .play-overlay .play-btn { pointer-events: auto; width: 3.4rem; height: 3.4rem; font-size: 1.4rem; flex: none; box-shadow: 0 0.2rem 0 #9a4a00, 0 0 1.4rem rgba(255, 200, 61, 0.6); }
 .play-overlay p { font-size: 1.05rem; text-align: left; }
+
+/* Tela de entrada do Qual é a Música: QR Code grande e botão Iniciar */
+.quiz-stage.lobby { display: block; }
+.quiz-stage.lobby > :not(.quiz-lobby) { display: none; }
+.quiz-lobby { height: 100%; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 5%; align-items: center; }
+.lobby-qr { display: grid; justify-items: center; gap: 1rem; font-size: 1.25rem; font-weight: 800; }
+.lobby-qr .qr-tile { width: 22rem; height: 22rem; }
+.lobby-side { min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 1rem; }
+.lobby-count { font-size: 1.6rem; font-weight: 800; color: var(--mint); }
+.lobby-people { display: flex; flex-wrap: wrap; gap: 0.5rem; max-height: 9.2rem; overflow: hidden; }
+.lobby-people .duel-chip > span:last-child { max-width: 11rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lobby-more { align-self: center; font-weight: 800; color: var(--text-soft); }
+.lobby-hint { font-size: 1.1rem; color: var(--text-soft); }
+body.palco .quiz-stage.lobby ~ .mini-qr { display: none; }
+@media (max-width: 760px), (max-aspect-ratio: 4/5) {
+    .quiz-lobby { gap: 1rem; }
+    .lobby-qr { font-size: 0.8rem; gap: 0.4rem; }
+    .lobby-qr .qr-tile { width: 9rem; height: 9rem; }
+    .lobby-side { gap: 0.4rem; }
+    .lobby-side .quiz-q { font-size: 1.3rem; }
+    .lobby-count { font-size: 0.95rem; }
+    .lobby-people, .lobby-hint { display: none; }
+    .lobby-side .btn-big { font-size: 1.1rem; padding: 0.5rem 1.4rem; }
+}

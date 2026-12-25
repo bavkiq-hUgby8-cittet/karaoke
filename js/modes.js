@@ -137,6 +137,7 @@
         register: register,
         busy: busy,
         current: function () { return current; },
+        waiting: function () { return !!(busy() && modes[current].waiting && modes[current].waiting()); },
         choose: choose,
         openMenu: openMenu,
         next: next,

@@ -26,6 +26,7 @@
     var TAP_CAP = (window.KaraokeScore && KaraokeScore.TAP_CAP) || 30;
     var capWarned = false;
     var quizMode = false;
+    var quizNow = null;
     var quizState = { id: null, answered: false, choice: -1, seenAt: 0, timer: null, last: null };
     var participants = {};
     var lastQueue = null;
@@ -1323,13 +1324,16 @@
         var alt = !!mode && mode !== 'karaoke';
         quizMode = alt && mode !== 'duel';
         document.body.classList.toggle('quiz-mode', alt);
-        if (!quizMode) document.getElementById('quizCard').hidden = true;
+        if (!quizMode || (mode !== 'quiz' && !quizNow)) document.getElementById('quizCard').hidden = true;
         if (mode !== 'duel') document.getElementById('duelCard').hidden = true;
+        if (mode === 'quiz' && !quizNow) showQuizWait();
         renderInvites(lastQueue);
     }
 
     function handleQuiz(q) {
         var card = document.getElementById('quizCard');
+        quizNow = q || null;
+        if (!q && currentMode === 'quiz') { showQuizWait(); return; }
         if (!q || !quizMode) {
             card.hidden = true;
             clearInterval(quizState.timer);
@@ -1414,6 +1418,22 @@
             startQuizTimer(Number(q.seconds) || 25);
         }
         if (q.phase === 'reveal') showQuizReveal(q);
+    }
+
+    // Tela de entrada: a TV mostra o QR Code até alguém tocar em Iniciar.
+    function showQuizWait() {
+        clearInterval(quizState.timer);
+        quizState.id = null;
+        quizState.last = null;
+        quizState.hummer = false;
+        document.getElementById('qRound').textContent = 'Esperando a turma';
+        document.getElementById('qTimer').textContent = '';
+        document.getElementById('qTitle').textContent = '🎵 Você já entrou!';
+        document.getElementById('qHint').textContent = 'Quando todos entrarem, toquem em Iniciar na TV. As respostas aparecem aqui.';
+        document.getElementById('qOptions').replaceChildren();
+        document.getElementById('qResult').hidden = true;
+        document.getElementById('qSingBtn').hidden = true;
+        document.getElementById('quizCard').hidden = false;
     }
 
     function startQuizTimer(seconds) {

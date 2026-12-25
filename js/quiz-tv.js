@@ -10,9 +10,10 @@
     var NIGHT_MS = 12 * 60 * 60 * 1000;   // "mesma noite": não repete por 12 horas
     var played = {};
     var REVEAL_SECONDS = 9;
+    var LOBBY_MAX = 12;
 
     var VARIANTS = {
-        quiz: { id: 'quiz', name: 'Qual é a Música', icon: '🎵', audio: true, seconds: 25, question: 'Qual é a música?' },
+        quiz: { id: 'quiz', name: 'Qual é a Música', icon: '🎵', audio: true, lobby: true, seconds: 25, question: 'Qual é a música?' },
         artist: { id: 'artist', name: 'Quem Canta Essa', icon: '🎙️', audio: true, seconds: 25, question: 'Quem canta essa?' },
         hum: { id: 'hum', name: 'Cantarola', icon: '🎶', audio: false, seconds: 40, question: 'Que música é essa?' }
     };
@@ -21,12 +22,16 @@
     var deck = [];
     var roundNo = 0;
     var round = null;
-    var phase = 'idle';        // idle | loading | playing | reveal | end
+    var phase = 'idle';        // idle | lobby | loading | playing | reveal | end
     var tickTimer = null;
     var phaseTimer = null;
     var answers = {};
     var answersRef = null;
     var hummerOrder = [];
+    var lobbyRef = null;
+    var lobbyCb = null;
+    var lobbyAt = 0;
+    var lobbyReady = null;     // chega quando a sala contou quais músicas já tocaram
     var audio = new Audio();
     window.__quizAudio = audio;
     audio.preload = 'auto';
@@ -46,14 +51,82 @@
         TV().ref().update({ mode: V.id, quiz: null });
         Modes().renderGameScores();
         var variant = V;
-        var go = function () { if (V === variant && phase === 'idle') { deck = freshDeck(); next(); } };
         // A sala lembra as músicas que já tocaram hoje para não repetir.
-        var guard = setTimeout(go, 3000);
-        TV().ref().child('played').once('value').then(function (snap) {
-            played = snap.val() || {};
-            clearTimeout(guard);
-            go();
-        }).catch(function () { clearTimeout(guard); go(); });
+        var ready = new Promise(function (resolve) {
+            var guard = setTimeout(resolve, 3000);
+            var done = function () { clearTimeout(guard); resolve(); };
+            TV().ref().child('played').once('value').then(function (snap) {
+                played = snap.val() || {};
+                done();
+            }).catch(done);
+        });
+        if (V.lobby) { lobbyReady = ready; openLobby(); return; }
+        ready.then(function () { if (V === variant && phase === 'idle') { deck = freshDeck(); next(); } });
+    }
+
+    // ---------- Tela de entrada: QR Code parado até alguém tocar em Iniciar ----------
+    function openLobby() {
+        phase = 'lobby';
+        lobbyAt = Date.now();
+        buttons();
+        $('quizLobbyQr').src = $('qrBig').src;
+        $('quizLobbyTitle').textContent = V.icon + ' ' + V.name;
+        $('quizStage').classList.add('lobby');
+        $('quizLobby').hidden = false;
+        lobbyRef = TV().ref().child('participants');
+        lobbyCb = lobbyRef.on('value', function (snap) { renderLobby(snap.val() || {}); });
+        $('quizStart').focus();
+    }
+
+    function closeLobby() {
+        if (lobbyRef) { lobbyRef.off('value', lobbyCb); lobbyRef = null; }
+        $('quizLobby').hidden = true;
+        $('quizStage').classList.remove('lobby');
+    }
+
+    function renderLobby(people) {
+        var ids = Object.keys(people).sort(function (a, b) {
+            return (Number(people[a] && people[a].timestamp) || 0) - (Number(people[b] && people[b].timestamp) || 0);
+        });
+        var n = ids.length;
+        $('quizLobbyCount').textContent = !n ? 'Ninguém entrou ainda' : (n === 1 ? '1 pessoa já entrou' : n + ' pessoas já entraram');
+        var list = $('quizLobbyPeople');
+        list.replaceChildren();
+        // Quem entrou por último aparece primeiro.
+        ids.reverse().slice(0, LOBBY_MAX).forEach(function (id) {
+            var p = people[id] || {};
+            var chip = document.createElement('span');
+            chip.className = 'duel-chip';
+            var av = document.createElement('span');
+            av.className = 'chip-av';
+            TV().fillAvatar(av, p.photo);
+            var nm = document.createElement('span');
+            nm.textContent = U.cleanName(p.name || 'Alguém') || 'Alguém';
+            chip.append(av, nm);
+            list.appendChild(chip);
+        });
+        if (n > LOBBY_MAX) {
+            var more = document.createElement('span');
+            more.className = 'lobby-more';
+            more.textContent = 'e mais ' + (n - LOBBY_MAX);
+            list.appendChild(more);
+        }
+    }
+
+    function beginGame() {
+        // Um toque duplo no menu não pode começar a partida sem querer.
+        if (phase !== 'lobby' || Date.now() - lobbyAt < 700) return;
+        var variant = V;
+        closeLobby();
+        phase = 'loading';
+        buttons();
+        setStage('loading');
+        lobbyReady.then(function () {
+            if (V !== variant || phase !== 'loading') return;
+            phase = 'idle';
+            deck = freshDeck();
+            next();
+        });
     }
 
     function songKey(song) {
@@ -85,6 +158,7 @@
     function stop() {
         clearTimers();
         audio.pause();
+        closeLobby();
         if (answersRef) answersRef.off();
         $('quizStage').hidden = true;
         phase = 'idle';
@@ -97,13 +171,15 @@
     }
 
     function buttons() {
-        if (phase === 'playing') Modes().setButtons({ label: 'Pular música', icon: '⏭' }, { label: 'Revelar', icon: '👀' });
+        if (phase === 'lobby') Modes().setButtons({ label: 'Iniciar', icon: '▶' }, null);
+        else if (phase === 'playing') Modes().setButtons({ label: 'Pular música', icon: '⏭' }, { label: 'Revelar', icon: '👀' });
         else if (phase === 'end') Modes().setButtons({ label: 'Jogar de novo', icon: '🔁' }, null);
         else Modes().setButtons({ label: 'Próxima música', icon: '⏭' }, null);
     }
 
     function next() {
         if (!V || phase === 'loading') return;
+        if (phase === 'lobby') { beginGame(); return; }
         if (phase === 'end') roundNo = 0;
         clearTimers();
         audio.pause();
@@ -255,7 +331,7 @@
     }
 
     function reveal() {
-        if (!V) return;
+        if (!V || phase === 'lobby') return;
         if (phase !== 'playing' || !round) { next(); return; }
         phase = 'reveal';
         clearTimers();
@@ -553,9 +629,12 @@
             start: function () { start(id); },
             stop: stop,
             next: next,
-            reveal: reveal
+            reveal: reveal,
+            waiting: function () { return phase === 'lobby'; }
         });
     });
+
+    if ($('quizStart')) $('quizStart').addEventListener('click', beginGame);
 
     window.KaraokeQuizTV = { _find: findAudio, _norm: norm };
 })();
