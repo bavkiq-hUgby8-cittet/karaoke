@@ -1,0 +1,185 @@
+/* Karaokê — celular, visual novo (vem por cima do player.css) */
+:root {
+    --night: #0b0420;
+    --violet: #7c3aed;
+    --magenta: #ff2e88;
+    --gold: #ffc83d;
+    --orange2: #ff8a00;
+    --cyan: #22e4ff;
+    --mint: #2df5b0;
+    --display: 'Lilita One', 'Outfit', system-ui, sans-serif;
+}
+body {
+    font-family: 'Outfit', 'Segoe UI', system-ui, sans-serif;
+    background:
+        radial-gradient(90% 40% at 50% 0%, rgba(124, 58, 237, 0.55), transparent 70%),
+        radial-gradient(80% 40% at 50% 100%, rgba(255, 46, 136, 0.28), transparent 70%),
+        var(--night);
+    background-attachment: fixed;
+}
+.header {
+    background: none;
+    padding: 10px 6px 6px;
+    display: flex; flex-direction: column; align-items: center; gap: 4px;
+}
+.header .brand { display: flex; align-items: center; gap: 10px; }
+.header .brand img { width: 46px; height: 46px; filter: drop-shadow(0 4px 12px rgba(255, 46, 136, 0.5)); }
+.header h1 {
+    font-family: var(--display); font-weight: 400; font-size: 1.7em; letter-spacing: 0.02em;
+    color: #fff; -webkit-text-fill-color: #fff; background: none;
+    text-shadow: 0 3px 0 #5b1aa8, 0 6px 16px rgba(255, 46, 136, 0.45);
+}
+.header h1 span {
+    background: linear-gradient(180deg, #fff3c4, var(--gold) 55%, var(--orange2));
+    -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
+    text-shadow: none; filter: drop-shadow(0 3px 0 #7a2b00);
+}
+.card {
+    background: rgba(22, 7, 51, 0.7);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 18px;
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+}
+.card h2 { font-family: var(--display); font-weight: 400; font-size: 1.2em; letter-spacing: 0.02em; }
+.login-card h2 { font-size: 1.5em; }
+.photo-preview { width: 120px; height: 120px; border: 3px solid var(--gold); box-shadow: 0 0 24px rgba(255, 200, 61, 0.45); background: linear-gradient(135deg, var(--violet), var(--magenta)); }
+.primary-btn, .btn-join {
+    font-family: var(--display); font-weight: 400; font-size: 1.35em; letter-spacing: 0.02em;
+    color: #2a0a00 !important;
+    background: linear-gradient(180deg, #fff1b8, var(--gold) 45%, var(--orange2)) !important;
+    box-shadow: 0 4px 0 #9a4a00, 0 10px 24px rgba(255, 138, 0, 0.35);
+    border-radius: 999px !important;
+}
+.primary-btn:active, .btn-join:active { transform: translateY(3px); box-shadow: 0 1px 0 #9a4a00; }
+.photo-btn { border-radius: 999px; background: rgba(255, 255, 255, 0.14); }
+.input-field, .search-box input, .paste-box input { border-radius: 14px; background: rgba(0, 0, 0, 0.3); border-color: rgba(255, 255, 255, 0.16); }
+.input-field:focus, .search-box input:focus, .paste-box input:focus { border-color: var(--gold); }
+.user-bar { background: rgba(22, 7, 51, 0.7) !important; border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 999px !important; }
+.user-avatar { box-shadow: 0 0 0 2px var(--gold); }
+.current-singer { background: linear-gradient(110deg, var(--violet), var(--magenta)); border-radius: 16px; box-shadow: 0 10px 26px rgba(255, 46, 136, 0.3); }
+.current-singer .name { font-family: var(--display); font-weight: 400; font-size: 1.7em; }
+.my-turn-card { background: linear-gradient(160deg, var(--violet), var(--magenta)) !important; border-radius: 20px !important; box-shadow: 0 0 0 3px var(--gold), 0 0 40px rgba(255, 200, 61, 0.45); }
+.my-turn-card h2 { font-family: var(--display); font-weight: 400; font-size: 2em; }
+.applause-section { background: radial-gradient(circle at 50% 40%, rgba(255, 200, 61, 0.22), rgba(22, 7, 51, 0.7)); border: 1px solid rgba(255, 200, 61, 0.55); border-radius: 20px; }
+.applause-btn {
+    width: 140px; height: 140px; font-size: 62px;
+    background: linear-gradient(180deg, #fff1b8, var(--gold) 45%, var(--orange2));
+    box-shadow: 0 6px 0 #9a4a00, 0 14px 34px rgba(255, 138, 0, 0.45);
+    transition: transform 0.08s;
+}
+.applause-btn:active { transform: translateY(5px) scale(0.96); box-shadow: 0 1px 0 #9a4a00; }
+.applause-count span { color: var(--gold); }
+.emoji-btn { background: rgba(255, 255, 255, 0.08); border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 16px; }
+.phrase-btn { background: linear-gradient(135deg, rgba(124, 58, 237, 0.55), rgba(255, 46, 136, 0.55)); border-radius: 999px; font-weight: 700; }
+.photo-capture-btn { background: linear-gradient(135deg, #2b7cff, var(--violet)); border-radius: 999px; }
+.action-btn { border-radius: 999px; }
+.btn-leave { background: rgba(255, 77, 109, 0.18) !important; border: 1px solid rgba(255, 77, 109, 0.5) !important; }
+.btn-secondary { background: rgba(255, 255, 255, 0.08) !important; }
+.voting-card { background: linear-gradient(160deg, rgba(124, 58, 237, 0.9), rgba(255, 46, 136, 0.85)) !important; border: 2px solid var(--gold) !important; }
+.voting-card .vote-alert, .voting-card .singer-name { font-family: var(--display); font-weight: 400; }
+.vote-timer-big { font-family: var(--display); font-weight: 400; }
+.vote-star { font-size: 42px; }
+.vote-btn { border-radius: 999px; font-family: var(--display); font-weight: 400; font-size: 1.25em; }
+.queue-item { border-radius: 12px; }
+.queue-item.me { box-shadow: inset 0 0 0 2px var(--gold); }
+.score-item .pts { color: var(--gold); }
+.result-item { border-radius: 14px; }
+.share-score-value, .share-name { font-family: var(--display); font-weight: 400; }
+
+/* ---------- Revisão do celular ---------- */
+.container { padding-bottom: 8px; }
+.user-bar { position: sticky; top: 8px; z-index: 20; backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); }
+.my-clap-bar { width: 70%; max-width: 240px; height: 8px; margin: 8px auto 0; border-radius: 999px; background: rgba(0, 0, 0, 0.35); overflow: hidden; }
+.my-clap-bar div { height: 100%; width: 0; border-radius: 999px; background: linear-gradient(90deg, var(--gold), var(--orange2), var(--magenta)); transition: width 0.2s; }
+.applause-btn.maxed { filter: saturate(0.4) brightness(0.85); }
+.react-card .emoji-grid { margin-bottom: 10px; }
+.react-card .phrase-grid { grid-template-columns: repeat(2, 1fr); }
+.dock {
+    position: sticky; bottom: 0; z-index: 30;
+    margin: 14px -12px 0; padding: 10px 12px max(12px, env(safe-area-inset-bottom));
+    background: linear-gradient(180deg, rgba(11, 4, 32, 0), rgba(11, 4, 32, 0.92) 28%);
+    backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+}
+.dock .action-btn { margin-bottom: 0; }
+.dock-info { text-align: center; font-size: 0.85em; color: rgba(255, 255, 255, 0.75); margin-bottom: 8px; }
+.dock.turn .dock-info { color: var(--gold); font-weight: 800; font-size: 1em; }
+.link-btn { display: block; margin: 4px auto 6px; padding: 8px 14px; background: none; border: none; color: rgba(255, 255, 255, 0.6); font-size: 0.85em; text-decoration: underline; cursor: pointer; }
+
+/* Qual é a Música */
+body.quiz-mode #currentSingerCard,
+body.quiz-mode #interactionSection,
+body.quiz-mode #votingCard { display: none !important; }
+.quiz-card { border: 2px solid var(--mint); box-shadow: 0 0 30px rgba(45, 245, 176, 0.25); }
+.quiz-head { display: flex; justify-content: space-between; align-items: center; font-size: 0.8em; font-weight: 800; letter-spacing: 0.12em; text-transform: uppercase; color: var(--gold); margin-bottom: 6px; }
+.q-timer { font-family: var(--display); letter-spacing: 0; font-size: 1.6em; color: #fff; text-transform: none; }
+.q-timer.urgent { color: #ff8fa6; }
+.quiz-card h2 { font-size: 1.6em; margin-bottom: 4px; }
+.quiz-hint { font-size: 0.85em; color: rgba(255, 255, 255, 0.72); margin-bottom: 12px; }
+.quiz-btns { display: grid; gap: 10px; }
+.quiz-btn {
+    display: flex; align-items: center; gap: 12px; width: 100%;
+    min-height: 62px; padding: 10px 12px; border-radius: 16px;
+    border: 2px solid transparent; color: #fff; text-align: left; cursor: pointer;
+    font-weight: 800; font-size: 1.02em;
+    transition: transform 0.1s, opacity 0.2s, border-color 0.2s;
+}
+.quiz-btn:active { transform: scale(0.97); }
+.quiz-btn b { flex: 0 0 auto; width: 38px; height: 38px; border-radius: 10px; display: grid; place-items: center; background: rgba(0, 0, 0, 0.25); font-family: var(--display); font-weight: 400; font-size: 1.3em; }
+.quiz-btn span { min-width: 0; line-height: 1.2; }
+.quiz-btn small { display: block; font-weight: 500; font-size: 0.8em; opacity: 0.85; }
+.quiz-btn.q0 { background: #d4206f; } .quiz-btn.q1 { background: #2462d6; } .quiz-btn.q2 { background: #d68a00; } .quiz-btn.q3 { background: #0f9e6c; }
+.quiz-btn:disabled { cursor: default; }
+.quiz-btn.picked { border-color: #fff; box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.35); }
+.quiz-btn:disabled:not(.picked):not(.right) { opacity: 0.45; }
+.quiz-btn.right { opacity: 1 !important; border-color: var(--mint); box-shadow: 0 0 18px rgba(45, 245, 176, 0.7); }
+.quiz-btn.wrong:not(.picked) { opacity: 0.3; }
+.quiz-result { margin-top: 12px; padding: 12px; border-radius: 14px; text-align: center; display: flex; flex-direction: column; gap: 2px; }
+.quiz-result.ok { background: rgba(45, 245, 176, 0.18); border: 1px solid var(--mint); }
+.quiz-result.miss { background: rgba(255, 255, 255, 0.08); }
+.quiz-result strong { font-family: var(--display); font-weight: 400; font-size: 1.4em; }
+.quiz-result span { font-size: 0.9em; opacity: 0.85; }
+.btn-sing-this { margin-top: 12px; background: linear-gradient(135deg, var(--violet), var(--magenta)); }
+.quiz-final { font-family: var(--display); font-size: 1.4em; padding: 4px 0; }
+
+/* Cantarola e Duelo */
+.hum-secret { text-align: center; padding: 16px 12px; border-radius: 16px; background: linear-gradient(160deg, var(--violet), var(--magenta)); box-shadow: 0 0 0 3px var(--gold); }
+.hum-secret p { font-size: 0.9em; opacity: 0.9; }
+.hum-secret strong { display: block; font-family: var(--display); font-weight: 400; font-size: 2em; line-height: 1.1; margin: 8px 0 2px; }
+.hum-secret span { display: block; font-weight: 700; opacity: 0.9; margin-bottom: 8px; }
+.hum-secret .hum-rule { font-size: 0.8em; }
+.duel-card { border: 2px solid var(--magenta); box-shadow: 0 0 30px rgba(255, 46, 136, 0.3); text-align: center; }
+.duel-card.mine { border-color: var(--gold); box-shadow: 0 0 34px rgba(255, 200, 61, 0.4); }
+.duel-card h2 { justify-content: center; font-size: 1.5em; }
+.d-row { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px; margin: 6px 0 8px; }
+.d-side { display: flex; flex-direction: column; align-items: center; gap: 6px; font-weight: 800; opacity: 0.6; transition: opacity 0.3s, transform 0.3s; min-width: 0; }
+.d-side span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.d-side.turn { opacity: 1; transform: scale(1.06); }
+.d-av { width: 64px; height: 64px; border-radius: 50%; overflow: hidden; display: grid; place-items: center; font-size: 28px; background: linear-gradient(135deg, var(--violet), var(--magenta)); }
+.d-av img { width: 100%; height: 100%; object-fit: cover; }
+.d-side.turn .d-av { box-shadow: 0 0 0 3px var(--gold), 0 0 18px rgba(255, 200, 61, 0.6); }
+.d-x { font-family: var(--display); font-size: 1.6em; color: var(--gold); }
+.d-song { font-size: 0.85em; opacity: 0.8; margin-bottom: 6px; }
+.d-text { font-weight: 700; font-size: 1.05em; }
+.d-vote { display: grid; gap: 10px; margin-top: 12px; }
+.d-vote .quiz-btn { justify-content: center; text-align: center; font-size: 1.15em; }
+body.quiz-mode .dock { display: none; }
+
+/* Duelo: convites e montagem */
+[hidden] { display: none !important; }
+.invite-card { border: 2px solid var(--gold); box-shadow: 0 0 30px rgba(255, 200, 61, 0.35); text-align: center; }
+.invite-card h2 { justify-content: center; }
+.invite-text { font-weight: 700; margin: 4px 0 6px; }
+.invite-btns { display: grid; gap: 8px; margin-top: 10px; }
+.invite-btns .quiz-btn { justify-content: center; text-align: center; font-size: 1.1em; }
+.duel-invite-card h2 { font-size: 1.2em; }
+.d-setup { margin-top: 10px; text-align: left; }
+.d-people { display: grid; gap: 8px; margin-top: 8px; }
+.d-person { display: flex; align-items: center; gap: 10px; padding: 8px; border-radius: 14px; background: rgba(255, 255, 255, 0.06); }
+.d-av.small { width: 40px; height: 40px; font-size: 18px; flex: none; }
+.d-pname { flex: 1; min-width: 0; font-weight: 800; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.d-pbtn { padding: 8px 14px; border-radius: 999px; border: 0; font-weight: 800; color: #1a0640; background: linear-gradient(180deg, #ffe08a, var(--gold)); }
+.d-pbtn:disabled { opacity: 0.5; }
+.d-songbox { margin-top: 10px; }
+.d-results { display: grid; gap: 8px; margin: 8px 0; }
+.d-surprise { width: 100%; }
