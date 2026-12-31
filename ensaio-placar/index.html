@@ -939,7 +939,7 @@ body.palco .quiz-stage.lobby ~ .mini-qr { display: none; }
 .c2 .board-pos { font-size: 1.9rem; min-width: 2.9rem; } .c2 .board-av { width: 2.7rem; height: 2.7rem; }
 .c2 .board-name { font-size: 1.7rem; } .c2 .board-time { font-size: 1.4rem; } .c2 .board-pts { font-size: 1.5rem; min-width: 3.4rem; }
 .c3 .board-row { gap: 0.45rem; padding: 0 0.7rem 0 0.6rem; }
-.c3 .board-pos { font-size: 1.5rem; min-width: 2.3rem; } .c3 .board-av { display: none; }
+.c3 .board-pos { font-size: 1.5rem; min-width: 2.3rem; } .c3 .board-av { width: 2.1rem; height: 2.1rem; font-size: 1.15rem; }
 .c3 .board-name { font-size: 1.45rem; } .c3 .board-time { font-size: 1.2rem; } .c3 .board-pts { display: none; }
 .board-row.board-more { justify-content: center; font-size: 1.4rem; font-weight: 800; color: var(--text-soft); }
 .board-list.none { place-items: center; }
@@ -956,11 +956,12 @@ body.palco .quiz-stage.lobby ~ .mini-qr { display: none; }
     body.mode-quiz .rail { grid-template-rows: auto minmax(0, 1fr); }
     body.mode-quiz .queue-panel { display: none; }
     body.mode-quiz .score-panel .panel-head h2 { font-size: 1.8rem; }
-    body.mode-quiz .score-item { gap: 0.6rem; padding: 0.35rem 0.7rem; }
+    body.mode-quiz .scoreboard { gap: 0.35rem; }
+    body.mode-quiz .score-item { gap: 0.6rem; padding: 0.12rem 0.7rem; }
     body.mode-quiz .score-item .rank { width: 2rem; height: 2rem; font-size: 1.05rem; }
     body.mode-quiz .score-item .name { font-size: 1.3rem; font-weight: 800; }
     body.mode-quiz .score-item .pts { font-size: 1.25rem; white-space: nowrap; }
-    body.mode-quiz .score-item:nth-child(-n+3) { padding-top: 0.6rem; padding-bottom: 0.6rem; background: rgba(255, 200, 61, 0.16); }
+    body.mode-quiz .score-item:nth-child(-n+3) { padding-top: 0.3rem; padding-bottom: 0.3rem; background: rgba(255, 200, 61, 0.16); }
     body.mode-quiz .score-item:nth-child(-n+3) .rank { background: none; font-size: 1.7rem; }
     body.mode-quiz .score-item:nth-child(-n+3) .name { font-size: 1.5rem; }
 }
@@ -1063,7 +1064,7 @@ body.palco .quiz-stage.lobby ~ .mini-qr { display: none; }
                                     <p class="lobby-count" id="quizLobbyCount" aria-live="polite">Ninguém entrou ainda</p>
                                     <div class="lobby-people" id="quizLobbyPeople"></div>
                                     <button class="btn-big" id="quizStart" type="button">▶ Iniciar</button>
-                                    <p class="lobby-hint">Toque em Iniciar quando todos entrarem.</p>
+                                    <p class="lobby-hint">Toque em Iniciar quando todos entrarem. <span id="quizLobbyLeft"></span></p>
                                 </div>
                             </div>
                             <div class="quiz-top">
@@ -3505,12 +3506,10 @@ window.KARAOKE_MUSICAS = [
     var U = window.KaraokeUtil;
     var SONGS = (window.KARAOKE_MUSICAS || []).filter(function (x) { return x.i || x.o; });
     var ROUNDS = 10;
-    var NIGHT_MS = 12 * 60 * 60 * 1000;   // "mesma noite": não repete por 12 horas
-    var played = {};
+    var played = {};           // músicas que já tocaram nesta sala: não voltam até alguém tocar em Repetir músicas
     var REVEAL_SECONDS = 9;
     var LOBBY_MAX = 12;
     var BOARD_MAX = 18;
-    var SHOW_PHOTOS = new URLSearchParams(window.__q).get('fotos') === '1';   // foto de quem entrou no aviso e no placar (sem isso, a inicial do nome)
     var POP_GAP = 450;         // espaço entre dois avisos de "já respondeu"
 
     var VARIANTS = {
@@ -3523,7 +3522,7 @@ window.KARAOKE_MUSICAS = [
     var deck = [];
     var roundNo = 0;
     var round = null;
-    var phase = 'idle';        // idle | lobby | loading | playing | reveal | end
+    var phase = 'idle';        // idle | lobby | loading | playing | reveal | end | empty
     var tickTimer = null;
     var phaseTimer = null;
     var answers = {};
@@ -3555,16 +3554,28 @@ window.KARAOKE_MUSICAS = [
         TV().ref().update({ mode: V.id, quiz: null });
         Modes().renderGameScores();
         var variant = V;
-        // A sala lembra as músicas que já tocaram hoje para não repetir.
+        // A sala lembra as músicas que já tocaram para não repetir. A TV guarda uma cópia,
+        // que vale se a internet falhar ou se o Reset apagar a sala.
+        played = localPlayed();
         var ready = new Promise(function (resolve) {
             var guard = setTimeout(resolve, 3000);
             var done = function () { clearTimeout(guard); resolve(); };
             TV().ref().child('played').once('value').then(function (snap) {
-                played = snap.val() || {};
+                var saved = snap.val() || {};
+                Object.keys(played).forEach(function (k) {
+                    if (!saved[k]) { saved[k] = played[k]; TV().ref().child('played/' + k).set(played[k]); }
+                });
+                played = saved;
+                saveLocal();
                 done();
             }).catch(done);
         });
-        if (V.lobby) { lobbyReady = ready; openLobby(); return; }
+        if (V.lobby) {
+            lobbyReady = ready;
+            openLobby();
+            ready.then(renderLeft);
+            return;
+        }
         ready.then(function () { if (V === variant && phase === 'idle') { deck = freshDeck(); next(); } });
     }
 
@@ -3637,26 +3648,50 @@ window.KARAOKE_MUSICAS = [
         return (song.t + '~' + song.a).replace(/[.#$[\]\/]/g, '').slice(0, 140);
     }
 
-    function wasPlayed(song) {
-        var at = Number(played[songKey(song)]) || 0;
-        return at && Date.now() - at < NIGHT_MS;
+    function localPlayed() {
+        try { return JSON.parse(localStorage.getItem(U.storageKey('played'))) || {}; } catch (e) { return {}; }
     }
 
-    function freshDeck() {
-        var left = SONGS.filter(function (s) { return !wasPlayed(s); });
-        if (left.length < ROUNDS) {
-            // Tocou quase tudo: começa a lista de novo.
-            played = {};
-            TV().ref().child('played').remove();
-            left = SONGS.slice();
-        }
-        return shuffle(left);
+    function saveLocal() {
+        try { localStorage.setItem(U.storageKey('played'), JSON.stringify(played)); } catch (e) {}
     }
+
+    function wasPlayed(song) { return !!played[songKey(song)]; }
+
+    function songsLeft() { return SONGS.filter(function (s) { return !wasPlayed(s); }); }
+
+    function freshDeck() { return shuffle(songsLeft()); }
 
     function markPlayed(song) {
         var key = songKey(song);
         played[key] = Date.now();
+        saveLocal();
         TV().ref().child('played/' + key).set(played[key]);
+    }
+
+    function renderLeft() {
+        if (phase !== 'lobby') return;
+        var n = songsLeft().length;
+        $('quizLobbyLeft').textContent = !n ? 'Todas as músicas já tocaram.'
+            : n === 1 ? 'Só 1 música ainda não tocou.' : n + ' músicas ainda não tocaram.';
+    }
+
+    // Acabaram as músicas novas: a TV avisa e para. Só repete se alguém mandar.
+    function runOut() {
+        phase = 'empty';
+        TV().ref().child('quiz').remove();
+        roundNo = Math.max(0, roundNo - 1);
+        buttons();
+        setStage('message', 'Todas as ' + SONGS.length + ' músicas já tocaram! Para não repetir, o jogo parou aqui.');
+    }
+
+    function repeatSongs() {
+        played = {};
+        saveLocal();
+        TV().ref().child('played').remove();
+        deck = freshDeck();
+        phase = 'idle';
+        next();
     }
 
     function stop() {
@@ -3680,12 +3715,14 @@ window.KARAOKE_MUSICAS = [
         if (phase === 'lobby') Modes().setButtons({ label: 'Iniciar', icon: '▶' }, null);
         else if (phase === 'playing') Modes().setButtons({ label: 'Pular música', icon: '⏭' }, { label: 'Revelar', icon: '👀' });
         else if (phase === 'end') Modes().setButtons({ label: 'Jogar de novo', icon: '🔁' }, null);
+        else if (phase === 'empty') Modes().setButtons({ label: 'Ver placar', icon: '🏆' }, { label: 'Repetir músicas', icon: '🔁' });
         else Modes().setButtons({ label: 'Próxima música', icon: '⏭' }, null);
     }
 
     function next() {
         if (!V || phase === 'loading') return;
         if (phase === 'lobby') { beginGame(); return; }
+        if (phase === 'empty') { clearTimers(); finish(); return; }
         if (phase === 'end') roundNo = 0;
         clearTimers();
         audio.pause();
@@ -3699,15 +3736,13 @@ window.KARAOKE_MUSICAS = [
 
     function pickSong() {
         while (deck.length && wasPlayed(deck[0])) deck.shift();
-        if (!deck.length) deck = freshDeck();
-        var song = deck.shift();
-        markPlayed(song);
-        return song;
+        return deck.shift() || null;
     }
 
     function loadRound(tries) {
         var song = pickSong();
         var variant = V;
+        if (!song) { runOut(); return; }
         audioById(song).then(function (found) {
             if (V !== variant) return;
             if (!found) {
@@ -3736,9 +3771,11 @@ window.KARAOKE_MUSICAS = [
         }
         hummerOrder = hummerOrder.filter(function (id) { return ids.indexOf(id) !== -1; });
         if (!hummerOrder.length) hummerOrder = shuffle(ids.slice());
+        var song = pickSong();
+        if (!song) { runOut(); return; }
         var hid = hummerOrder.shift();
         var p = people[hid] || {};
-        startRound(pickSong(), null, { id: hid, name: U.cleanName(p.name || 'Alguém') || 'Alguém', photo: U.safeDataImage(p.photo) || null });
+        startRound(song, null, { id: hid, name: U.cleanName(p.name || 'Alguém') || 'Alguém', photo: U.safeDataImage(p.photo) || null });
     }
 
     function buildOptions(song) {
@@ -3751,8 +3788,10 @@ window.KARAOKE_MUSICAS = [
             return { items: artists.map(function (a) { return { t: a, a: '' }; }), correct: artists.indexOf(song.a) };
         }
         var opts = [song];
-        shuffle(SONGS.filter(function (s) { return s !== song && s.t !== song.t; })).forEach(function (s) {
-            if (opts.length < 4) opts.push(s);
+        // As erradas saem primeiro das que ainda não tocaram: assim ninguém elimina opção de memória.
+        var others = shuffle(SONGS.filter(function (s) { return s !== song && norm(s.t) !== norm(song.t); }));
+        others.filter(function (s) { return !wasPlayed(s); }).concat(others.filter(wasPlayed)).forEach(function (s) {
+            if (opts.length < 4 && opts.every(function (o) { return norm(o.t) !== norm(s.t); })) opts.push(s);
         });
         opts = shuffle(opts);
         return { items: opts, correct: opts.indexOf(song) };
@@ -3775,6 +3814,7 @@ window.KARAOKE_MUSICAS = [
         var go = function () {
             if (!V || !round) return;
             round.startAt = Date.now();
+            markPlayed(song);   // só conta como tocada quando o som começou
             phase = 'playing';
             buttons();
             setStage('playing');
@@ -3892,6 +3932,7 @@ window.KARAOKE_MUSICAS = [
 
     function reveal() {
         if (!V || phase === 'lobby') return;
+        if (phase === 'empty') { repeatSongs(); return; }
         if (phase !== 'playing' || !round) { next(); return; }
         phase = 'reveal';
         clearTimers();
@@ -4124,7 +4165,10 @@ window.KARAOKE_MUSICAS = [
     }
 
     function personAvatar(node, id, name) {
-        var p = (SHOW_PHOTOS && id && (TV().participants() || {})[id]) || {};
+        // A foto é a que a pessoa já tirou ao entrar. Sem foto, a inicial do nome.
+        var people = TV().participants() || {};
+        if (!id) id = Object.keys(people).filter(function (k) { return U.cleanName(people[k] && people[k].name) === name; })[0];
+        var p = (id && people[id]) || {};
         TV().fillAvatar(node, p.photo, (Array.from(name)[0] || '?').toUpperCase());
     }
 
