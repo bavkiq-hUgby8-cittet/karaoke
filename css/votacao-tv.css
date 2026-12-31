@@ -1,0 +1,40 @@
+/* Hora de votar, na TV (vem por cima do tv.css). */
+.voting-overlay .voting-layout { grid-template-rows: minmax(0, 1fr) auto; gap: 1.4rem 2rem; padding: 1.8rem 3rem 1.6rem; }
+.voting-overlay .polaroid { width: min(100%, calc((100vh - 19rem) * 1.25)); }
+.voting-overlay .voting-alert { font-size: 2.1rem; line-height: 1.15; }
+.voting-overlay .ring-wrap { width: 12rem; height: 12rem; margin-bottom: 1rem; }
+.voting-overlay .vote-stat.missing .value { color: #ff8fab; }
+
+.voting-people { grid-column: 1 / -1; display: flex; flex-wrap: wrap; justify-content: center; gap: 0.8rem 1.1rem; padding-top: 1.1rem; border-top: 1px solid var(--line); max-height: 17rem; overflow: hidden; }
+.voting-people:empty { display: none; }
+.vp { position: relative; width: 6.6rem; text-align: center; }
+.vp-av { width: 5rem; height: 5rem; margin: 0 auto 0.35rem; border-radius: 50%; overflow: hidden; display: grid; place-items: center; font-size: 2.4rem; background: linear-gradient(135deg, var(--violet), var(--magenta)); }
+.vp-av img { width: 100%; height: 100%; object-fit: cover; }
+.vp-name { font-weight: 700; font-size: 1.15rem; line-height: 1.2; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vp-mark { position: absolute; top: 3.2rem; left: calc(50% + 0.9rem); width: 2rem; height: 2rem; border-radius: 50%; display: grid; place-items: center; font-size: 1.15rem; font-weight: 900; background: var(--night-2); }
+.vp.voted .vp-av { box-shadow: 0 0 0 0.3rem var(--mint), 0 0 1.4rem rgba(45, 245, 176, 0.6); }
+.vp.voted .vp-mark { background: var(--mint); color: #04241a; animation: popIn 0.4s cubic-bezier(.2, 1.6, .4, 1) both; }
+.vp.missing .vp-av { box-shadow: 0 0 0 0.3rem var(--gold); animation: vpCall 1.1s ease-in-out infinite; }
+.vp.away { opacity: 0.45; }
+.vp.away .vp-av { filter: grayscale(1); }
+@keyframes vpCall { 0%, 100% { transform: none; } 50% { transform: translateY(-0.4rem) scale(1.06); } }
+.voting-people.many { gap: 0.6rem 0.7rem; }
+.voting-people.many .vp { width: 5.4rem; }
+.voting-people.many .vp-av { width: 3.8rem; height: 3.8rem; font-size: 1.8rem; }
+.voting-people.many .vp-mark { top: 2.4rem; left: calc(50% + 0.6rem); width: 1.6rem; height: 1.6rem; font-size: 0.95rem; }
+.voting-people.many .vp-name { font-size: 1rem; }
+
+.voting-splash {
+    position: absolute; inset: 0; z-index: 3;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.6rem; text-align: center;
+    color: #2a0a00; background: linear-gradient(180deg, #fff1b8, var(--gold) 55%, var(--orange));
+}
+.voting-splash b { font-family: var(--display); font-weight: 400; font-size: 11rem; line-height: 1; animation: popIn 0.5s cubic-bezier(.2, 1.6, .4, 1) both; }
+.voting-splash span { font-weight: 800; font-size: 3rem; }
+.vs-star { font-size: 10rem; line-height: 1.1; filter: drop-shadow(0 0.5rem 0 #b34700); animation: popIn 0.7s cubic-bezier(.2, 1.6, .4, 1) both; }
+
+@media (max-width: 760px), (max-aspect-ratio: 4/5) {
+    .voting-overlay .voting-layout { grid-template-rows: none; padding: 1rem; }
+    .voting-splash b { font-size: 4.5rem; }
+    .voting-splash span { font-size: 1.6rem; }
+}

@@ -9,5 +9,5 @@ window.KARAOKE = {
     },
     youtubeApiKey: 'AIzaSyA3Qbdoyqg0EzUPrT0Qo_-HbygKLjTczoc',
     publishedPlayerUrl: 'https://bavkiq-hugby8-cittet.github.io/karaoke/jogador.html',
-    voteSeconds: 20
+    voteSeconds: 30
 };

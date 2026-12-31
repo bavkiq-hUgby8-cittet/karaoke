@@ -11,6 +11,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Outfit:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="css/tv.css?v=20261231d">
+    <link rel="stylesheet" href="css/votacao-tv.css?v=20261231voto">
 </head>
 <body>
     <!-- Fundo de palco: luzes, brilho e partículas (desenhado aqui mesmo, sem imagem externa) -->
@@ -264,6 +265,11 @@
     </div>
 
     <div class="voting-overlay" id="votingOverlay" role="dialog" aria-modal="true" aria-labelledby="votingSinger">
+        <div class="voting-splash" id="votingSplash" hidden>
+            <div class="vs-star" aria-hidden="true">⭐</div>
+            <b>Hora de votar!</b>
+            <span>Todo mundo no celular</span>
+        </div>
         <div class="voting-layout">
             <div class="voting-clips">
                 <div class="polaroid">
@@ -277,7 +283,7 @@
                 </div>
             </div>
             <div class="voting-panel">
-                <div class="voting-alert" id="votingAlert">Vote no celular!</div>
+                <div class="voting-alert" id="votingAlert">Hora de votar no celular!</div>
                 <div class="voting-singer-name" id="votingSinger">–</div>
                 <div class="voting-song-name" id="votingSong"></div>
                 <div class="ring-wrap">
@@ -289,10 +295,11 @@
                 </div>
                 <div class="voting-stats">
                     <div class="vote-stat"><div class="value" id="statApplause">0</div><div class="label">👏 Aplausos</div></div>
-                    <div class="vote-stat"><div class="value" id="statVotes">0</div><div class="label">🗳 Votos</div></div>
-                    <div class="vote-stat"><div class="value" id="statAvg">–</div><div class="label">⭐ Média</div></div>
+                    <div class="vote-stat"><div class="value" id="statVotes">0</div><div class="label">✅ Já votaram</div></div>
+                    <div class="vote-stat missing"><div class="value" id="statMissing">0</div><div class="label">⏳ Faltam</div></div>
                 </div>
             </div>
+            <div class="voting-people" id="votingPeople" aria-label="Quem já votou"></div>
         </div>
     </div>
 
@@ -330,10 +337,11 @@
     <script src="https://www.gstatic.com/firebasejs/12.6.0/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/12.6.0/firebase-database-compat.js"></script>
     <script src="vendor/qrcode.min.js"></script>
-    <script src="js/config.js?v=20261225a"></script>
+    <script src="js/config.js?v=20261231voto"></script>
     <script src="js/util.js?v=20261225a"></script>
     <script src="js/musicas.js?v=20261231c"></script>
-    <script src="js/tv.js?v=20261231b"></script>
+    <script src="js/votacao-tv.js?v=20261231voto"></script>
+    <script src="js/tv.js?v=20261231voto"></script>
     <script src="js/modes.js?v=20261231b"></script>
     <script src="js/quiz-tv.js?v=20261231d"></script>
     <script src="js/duel-tv.js?v=20261231c"></script>
