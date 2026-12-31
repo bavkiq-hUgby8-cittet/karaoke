@@ -944,6 +944,26 @@ body.palco .quiz-stage.lobby ~ .mini-qr { display: none; }
 .board-row.board-more { justify-content: center; font-size: 1.4rem; font-weight: 800; color: var(--text-soft); }
 .board-list.none { place-items: center; }
 .board-none { font-family: var(--display); font-size: 3.2rem; text-align: center; animation: rise 0.5s ease both; }
+/* Fim da partida: mesmo placar, sem o nome da música, com os pontos em destaque */
+.final-board .board-head { display: none; }
+.final-board .board-line { font-size: 1.1rem; }
+.final-board .board-title { font-size: 2.8rem; }
+.final-board .c3 .board-pts { display: block; font-size: 1.2rem; min-width: 0; }
+.board-av { font-family: var(--display); color: #fff; }
+
+/* Coluna da direita no Qual é a Música: o placar geral ocupa o espaço da fila do karaokê */
+@media (min-width: 761px) and (min-aspect-ratio: 4/5) {
+    body.mode-quiz .rail { grid-template-rows: auto minmax(0, 1fr); }
+    body.mode-quiz .queue-panel { display: none; }
+    body.mode-quiz .score-panel .panel-head h2 { font-size: 1.8rem; }
+    body.mode-quiz .score-item { gap: 0.6rem; padding: 0.35rem 0.7rem; }
+    body.mode-quiz .score-item .rank { width: 2rem; height: 2rem; font-size: 1.05rem; }
+    body.mode-quiz .score-item .name { font-size: 1.3rem; font-weight: 800; }
+    body.mode-quiz .score-item .pts { font-size: 1.25rem; white-space: nowrap; }
+    body.mode-quiz .score-item:nth-child(-n+3) { padding-top: 0.6rem; padding-bottom: 0.6rem; background: rgba(255, 200, 61, 0.16); }
+    body.mode-quiz .score-item:nth-child(-n+3) .rank { background: none; font-size: 1.7rem; }
+    body.mode-quiz .score-item:nth-child(-n+3) .name { font-size: 1.5rem; }
+}
 @media (prefers-reduced-motion: reduce) { .quiz-pop { bottom: 3rem; } }
 @media (max-width: 760px), (max-aspect-ratio: 4/5) {
     .quiz-pop { font-size: 0.7rem; padding: 0.2rem 0.7rem 0.2rem 0.2rem; }
@@ -1272,7 +1292,7 @@ const gente={};NOMES.slice(0,Math.max(N+1,2)).forEach((n,i)=>gente['u'+i]={name:
 HTMLMediaElement.prototype.play=function(){return Promise.resolve()};
 window.__deezerTrackStub=id=>(window.__tocou=window.__tocou||id,{id,preview:'data:audio/wav;base64,',album:{cover_big:cara(4)}});
 const _st=window.setTimeout;window.setTimeout=(f,ms,...a)=>ms===9000||(ms===4000&&TELA==='aviso')?0:_st(f,ms,...a);
-history.replaceState(0,'',location.pathname+'?sala=ensaio');
+window.__q=location.search;history.replaceState(0,'',location.pathname+'?sala=ensaio');
 </script>
 <script src="../vendor/qrcode.min.js"></script>
     <script>// Configuração compartilhada da TV, do celular e do diagnóstico.
@@ -3490,6 +3510,7 @@ window.KARAOKE_MUSICAS = [
     var REVEAL_SECONDS = 9;
     var LOBBY_MAX = 12;
     var BOARD_MAX = 18;
+    var SHOW_PHOTOS = new URLSearchParams(window.__q).get('fotos') === '1';   // foto de quem entrou no aviso e no placar (sem isso, a inicial do nome)
     var POP_GAP = 450;         // espaço entre dois avisos de "já respondeu"
 
     var VARIANTS = {
@@ -3644,7 +3665,7 @@ window.KARAOKE_MUSICAS = [
         closeLobby();
         if (answersRef) answersRef.off();
         clearPops();
-        $('quizStage').classList.remove('ranking');
+        $('quizStage').classList.remove('ranking', 'final-board');
         $('quizStage').hidden = true;
         phase = 'idle';
         V = null;
@@ -3837,9 +3858,9 @@ window.KARAOKE_MUSICAS = [
         pop.className = 'quiz-pop';
         var av = document.createElement('span');
         av.className = 'pop-av';
-        TV().fillAvatar(av, p.photo, '🙋');
         var nm = document.createElement('b');
         nm.textContent = U.cleanName(a.name || p.name) || 'Alguém';
+        personAvatar(av, pid, nm.textContent);
         var tx = document.createElement('span');
         tx.textContent = 'já respondeu!';
         pop.append(av, nm, tx);
@@ -3940,7 +3961,7 @@ window.KARAOKE_MUSICAS = [
         $('quizEq').classList.remove('on');
         vinyl.classList.remove('spin');
         rev.hidden = true;
-        $('quizStage').classList.remove('ranking');
+        $('quizStage').classList.remove('ranking', 'final-board');
         opts.replaceChildren();
         var prefix = V ? V.icon + ' ' + V.name + ' · ' : '';
         $('quizRound').textContent = prefix + 'Rodada ' + Math.min(ROUNDS, Math.max(1, roundNo)) + ' de ' + ROUNDS;
@@ -3973,6 +3994,7 @@ window.KARAOKE_MUSICAS = [
                 opts.appendChild(li0);
             }
             $('quizAnswered').textContent = 'Jogar de novo começa outra partida';
+            if (V.board && rows.length) renderFinalBoard(rows);
             return;
         }
         $('quizQuestion').textContent = kind === 'reveal' ? 'Era essa!' : questionText();
@@ -4043,17 +4065,35 @@ window.KARAOKE_MUSICAS = [
         $('boardCount').textContent = n > 1 ? n + ' acertaram' : '';
         var list = $('boardList');
         list.replaceChildren();
-        list.className = 'board-list ' + (!n ? 'none' : n <= 5 ? 'c1' : n <= 10 ? 'c2' : 'c3');
         if (!n) {
+            list.className = 'board-list none';
             var no = document.createElement('li');
             no.className = 'board-none';
             no.textContent = '😅 Ninguém acertou essa!';
             list.appendChild(no);
             return;
         }
-        var people = TV().participants() || {};
+        fillBoard(winners.map(function (w) {
+            var ms = times[w.id];
+            return { id: w.id, name: w.name, time: isFinite(ms) ? (Math.min(V.seconds * 1000, ms) / 1000).toFixed(1).replace('.', ',') + ' s' : '', pts: '+' + w.pts };
+        }));
+    }
+
+    // Fim da partida: o placar geral no mesmo formato grande.
+    function renderFinalBoard(rows) {
+        $('quizStage').classList.add('ranking', 'final-board');
+        $('boardTitle').textContent = '🏆 Placar dos jogos';
+        $('boardCount').textContent = 'Jogar de novo começa outra partida';
+        fillBoard(rows.map(function (row) { return { name: row.name, time: '', pts: row.points + ' pts' }; }));
+    }
+
+    function fillBoard(rows) {
+        var n = rows.length;
+        var list = $('boardList');
+        list.replaceChildren();
+        list.className = 'board-list ' + (n <= 5 ? 'c1' : n <= 10 ? 'c2' : 'c3');
         var shown = n > BOARD_MAX ? BOARD_MAX - 1 : n;
-        winners.slice(0, shown).forEach(function (w, i) {
+        rows.slice(0, shown).forEach(function (row, i) {
             var li = document.createElement('li');
             li.className = 'board-row' + (i < 3 ? ' top top-' + (i + 1) : '');
             li.style.animationDelay = (0.15 + i * 0.12) + 's';
@@ -4062,16 +4102,16 @@ window.KARAOKE_MUSICAS = [
             pos.textContent = (i + 1) + 'º';
             var av = document.createElement('span');
             av.className = 'board-av';
-            TV().fillAvatar(av, people[w.id] && people[w.id].photo, '🙂');
+            personAvatar(av, row.id, row.name);
             var nm = document.createElement('span');
             nm.className = 'board-name';
-            nm.textContent = w.name;
+            nm.textContent = row.name;
             var tm = document.createElement('span');
             tm.className = 'board-time';
-            tm.textContent = isFinite(times[w.id]) ? (Math.min(V.seconds * 1000, times[w.id]) / 1000).toFixed(1).replace('.', ',') + ' s' : '';
+            tm.textContent = row.time;
             var pts = document.createElement('span');
             pts.className = 'board-pts';
-            pts.textContent = '+' + w.pts;
+            pts.textContent = row.pts;
             li.append(pos, av, nm, tm, pts);
             list.appendChild(li);
         });
@@ -4081,6 +4121,11 @@ window.KARAOKE_MUSICAS = [
             more.textContent = 'e mais ' + (n - shown);
             list.appendChild(more);
         }
+    }
+
+    function personAvatar(node, id, name) {
+        var p = (SHOW_PHOTOS && id && (TV().participants() || {})[id]) || {};
+        TV().fillAvatar(node, p.photo, (Array.from(name)[0] || '?').toUpperCase());
     }
 
     // ---------- Deezer ----------
@@ -4779,12 +4824,13 @@ window.KARAOKE_MUSICAS = [
 <script>
 addEventListener('load',()=>_st(async()=>{const $=i=>document.getElementById(i),w=ms=>new Promise(r=>_st(r,ms));
  $('startFs').checked=false;$('startBtn').click();await w(200);
- put('karaoke_ensaio/quizScores',{a:{name:'Clarice',points:412},b:{name:'Joaquim',points:388},c:{name:'Bento',points:240}});fire();
+ put('karaoke_ensaio/quizScores',{...Object.fromEntries(NOMES.slice(0,N).map((n,i)=>[n,{name:n,points:412-i*31+(i%2)*40}]))});fire();
  KaraokeModes.choose('quiz');await w(800);$('quizStart').click();await w(400);
  const q=get('karaoke_ensaio/quiz'),id=__idc||0;
  const c=q.options.findIndex(o=>KARAOKE_MUSICAS.some(s=>o===s.t+' — '+s.a&&String(s.i||s.o)===String(window.__tocou)));
  for(let i=0;i<N;i++)put('karaoke_ensaio/quizAnswers/'+q.id+'/u'+i,{choice:c,ms:1840+i*i*37+i*420,name:NOMES[i]});fire();
  if(TELA==='aviso'){await w(+(P.get('t')||1900));document.querySelectorAll('.quiz-pop').forEach(p=>p.style.animationPlayState='paused');}
+ else if(TELA==='fim'){for(let k=0;k<10;k++){$('btnQuizNext').click();await w(250)}}
  else {await w(150);$('btnQuizReveal').click();}
 },300));var __idc=0;
 </script></body>
