@@ -4,7 +4,7 @@
 const Q=new URLSearchParams(location.search),sala=Q.get('sala')||'ensaio-voto-31',ver=Q.get('ver')||'tv';
 const N=['Ana','Bia','Caio','Duda','Edu','Fê','Gil'];const F={};const log=t=>{document.getElementById('log').textContent+=t+'\n'};
 const add=(k,u)=>{const f=document.createElement('iframe');f.src=u;f.allow='autoplay';if(k===ver)f.className='ver';document.body.prepend(f);F[k]=f};
-add('tv','index.html?sala='+sala);N.forEach((n,i)=>add('c'+i,'jogador.html?sala='+sala));
+add('tv','../index.html?sala='+sala);N.forEach((n,i)=>add('c'+i,'../jogador.html?sala='+sala));
 const W=k=>F[k].contentWindow,$=(k,s)=>W(k).document.querySelector(s);const wait=ms=>new Promise(r=>setTimeout(r,ms));
 function foto(i){const c=document.createElement('canvas');c.width=c.height=200;const x=c.getContext('2d');x.fillStyle=['#ff7a59','#3aa0ff','#38c793','#b26bff','#ffb52e','#ff5fa2','#5c6bff'][i%7];x.fillRect(0,0,200,200);x.fillStyle='#ffe0c2';x.beginPath();x.arc(100,92,46,0,7);x.fill();x.fillStyle='#2a1650';x.beginPath();x.arc(100,74,48,Math.PI,0);x.fill();x.beginPath();x.arc(84,96,5,0,7);x.arc(116,96,5,0,7);x.fill();x.lineWidth=5;x.strokeStyle='#2a1650';x.beginPath();x.arc(100,104,20,.3,2.8);x.stroke();x.fillStyle='#fff';x.beginPath();x.ellipse(100,205,76,58,0,0,7);x.fill();return c.toDataURL('image/jpeg',.8)}
 const ref=()=>W('tv').KaraokeTV.ref();const ids={};
