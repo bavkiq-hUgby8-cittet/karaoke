@@ -19,12 +19,15 @@ window.VideoPalco = (function () {
     function roteiro(o) {
         const F = { abre: 0, foto: 2.6 }, paginas = [];
         let t = 2.6 + 3.7;
-        for (let i = 0; i < Math.min(o.musicas.length, 10); i += 5) paginas.push(o.musicas.slice(i, i + 5));
+        const n = Math.min(o.musicas.length, 10), cada = Math.ceil(n / Math.ceil(n / 5) || 1); // 7 músicas viram 4 e 3, não 5 e 2
+        for (let i = 0; i < n; i += cada) paginas.push(o.musicas.slice(i, Math.min(n, i + cada)));
         F.paginas = paginas.map((p) => { const ini = t; t += 2 + p.length * .34; return ini; });
         if (o.podio.length > 1) { F.podio = t; t += 4.2; }
         F.fim = t; t += 3.4;
         return { F, paginas, total: t };
     }
+    /** Nome curto do pódio: "Maria Fernanda" vira "Maria", mas "Tio Zeca" fica inteiro. */
+    const curto = (n) => { const p = String(n).split(/\s+/); return p[1] && Array.from(p[0]).length <= 3 ? `${p[0]} ${p[1]}` : p[0]; };
     const cortar = (x, txt, max) => { if (x.measureText(txt).width <= max) return txt; let s = txt; while (s.length > 1 && x.measureText(s + '…').width > max) s = s.slice(0, -1); return s.trim() + '…'; };
     /** Rosto redondo: a foto cortada no centro ou, sem foto, a inicial. No empate, um pedaço para cada pessoa. */
     function rosto(pessoas, n) {
@@ -50,7 +53,7 @@ window.VideoPalco = (function () {
     const tinta = (c) => new THREE.Color(c).convertSRGBToLinear();
     const textura = (c) => { const t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding; t.anisotropy = 4; return t; };
     const lustro = (cor, extra) => new THREE.MeshPhysicalMaterial({ color: tinta(cor), roughness: .24, clearcoat: 1, clearcoatRoughness: .12, ...extra });
-    const ouro = (extra) => new THREE.MeshStandardMaterial({ color: tinta('#ffbe2e'), metalness: .88, roughness: .24, envMapIntensity: 1.25, ...extra });
+    const ouro = (extra) => new THREE.MeshStandardMaterial({ color: tinta('#ffd84f'), metalness: .55, roughness: .24, envMapIntensity: 1.35, emissive: tinta('#a85f00'), emissiveIntensity: .35, ...extra });
     const chapado = (cor) => new THREE.MeshBasicMaterial({ color: tinta(cor) });
     function malha(g, m, x = 0, y = 0, z = 0) { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); return o; }
     function retangulo(l, a, r) { const s = new THREE.Shape(), x = -l / 2, y = -a / 2; s.moveTo(x + r, y); s.lineTo(x + l - r, y); s.quadraticCurveTo(x + l, y, x + l, y + r); s.lineTo(x + l, y + a - r); s.quadraticCurveTo(x + l, y + a, x + l - r, y + a); s.lineTo(x + r, y + a); s.quadraticCurveTo(x, y + a, x, y + a - r); s.lineTo(x, y + r); s.quadraticCurveTo(x, y, x + r, y); return s; }
@@ -63,7 +66,7 @@ window.VideoPalco = (function () {
         cam = new THREE.PerspectiveCamera(35, L / A, .1, 60);
         const est = new THREE.Scene(); est.background = tinta('#4a3a72');
         [['#ffffff', 3.6, -3, 4, 3, 2.5, 5], ['#ffd9a0', 2.8, 4, 2, 2, 2, 4], ['#7be8ff', 2.4, 0, -4, 4, 6, 1.5], ['#ff7ab8', 2.6, 4, 0, -4, 3, 3], ['#ffffff', 1.6, 0, 1, 6, 5, .5]].forEach(([c, f, a, b, d, w, h]) => { const m = malha(new THREE.BoxGeometry(w, h, .2), new THREE.MeshBasicMaterial({ color: tinta(c).multiplyScalar(f) }), a, b, d); m.lookAt(0, 0, 0); est.add(m); });
-        env = new THREE.PMREMGenerator(R).fromScene(est, .05).texture;
+        env = new THREE.PMREMGenerator(R).fromScene(est, .04).texture;
     }
 
     function fazerTrofeu() {
@@ -112,14 +115,14 @@ window.VideoPalco = (function () {
     }
     /** Plaquinha de música: título grande e artista embaixo. */
     function plaquinha(m, cor, letra) {
-        const g = new THREE.Group(), [c, x] = folha(1024, 176), l = 2.36, a = .4;
+        const g = new THREE.Group(), [c, x] = folha(1024, 176), l = 2.2, a = .35;
         x.textAlign = 'left'; x.textBaseline = 'middle'; x.fillStyle = letra;
         let t = 84; do { t -= 4; x.font = `400 ${t}px ${FONTE}`; } while (x.measureText(m.t).width > 830 && t > 50);
         x.fillText(cortar(x, m.t, 830), 150, m.a ? 62 : 90);
         if (m.a) { x.globalAlpha = .85; x.font = TEXTO.replace('{t}', 42); x.fillText(cortar(x, m.a, 830), 150, 130); x.globalAlpha = 1; }
         x.font = `400 104px ${FONTE}`; x.textAlign = 'center'; x.fillText('♪', 76, 92);
         g.add(malha(chapa(retangulo(l, a, .15), .2, .03), lustro(cor), 0, 0, -.1));
-        const f = malha(new THREE.PlaneGeometry(l - .06, (l - .06) * 176 / 1024), new THREE.MeshBasicMaterial({ map: textura(c), transparent: true, depthWrite: false }), 0, 0, .136); f.renderOrder = 6; g.add(f);
+        const f = malha(new THREE.PlaneGeometry(l - .06, (l - .06) * 176 / 1024 * .97), new THREE.MeshBasicMaterial({ map: textura(c), transparent: true, depthWrite: false }), 0, 0, .136); f.renderOrder = 6; g.add(f);
         return g;
     }
     const estrela = () => { const s = new THREE.Shape(); for (let i = 0; i < 10; i++) { const r = i % 2 ? .13 : .29, a = i * Math.PI / 5 + Math.PI / 2; s[i ? 'lineTo' : 'moveTo'](Math.cos(a) * r, Math.sin(a) * r); } return chapa(s, .06, .03); };
@@ -151,7 +154,7 @@ window.VideoPalco = (function () {
         const bokeh = Array.from({ length: 24 }, (_, i) => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: brilho, color: tinta(['#ffd98a', '#c9b3ff', '#ff9fcb', '#8feaff'][i % 4]), transparent: true, opacity: .1 + sorte(i, 9) * .2, depthWrite: false, blending: THREE.AdditiveBlending })); s.scale.setScalar(.2 + sorte(i, 3) * .7); s.d = { x: (sorte(i) - .5) * 6, y: (sorte(i, 2) - .5) * 8, z: -4 + sorte(i, 5) * 3, v: .1 + sorte(i, 7) * .25 }; cena.add(s); return s; });
         const N = 170, conf = new THREE.InstancedMesh(new THREE.BoxGeometry(.09, .055, .008), new THREE.MeshStandardMaterial({ roughness: .3, metalness: .1, side: THREE.DoubleSide }), N);
         for (let i = 0; i < N; i++) conf.setColorAt(i, tinta(CORES[i % CORES.length])); conf.frustumCulled = false; cena.add(conf); const D = new THREE.Object3D();
-        const solto = [[nota3d('#ffc83d'), -1.42, 2.15, .3], [nota3d('#22e4ff'), 1.45, 1.75, -.5], [disco('#ff2e88'), 1.5, -1.1, -.2], [disco('#ffc83d'), -1.55, -1.75, -.4], [malha(estrela(), ouro()), -1.5, .35, -1.1], [malha(estrela(), lustro('#fff6df')), 1.5, .5, -1], [nota3d('#ff2e88'), 1.7, -2.6, 1.3], [malha(new THREE.SphereGeometry(.34, 40, 28), lustro('#8b5cf6', { metalness: .5 })), -1.8, -2.75, 1.5]].map(([m, x, y, z], i) => { m.d = { x, y, z, i }; cena.add(m); return m; });
+        const solto = [[nota3d('#ffc83d'), -1.42, 2.15, .3], [nota3d('#22e4ff'), 1.45, 1.75, -.5], [disco('#ff2e88'), 1.5, -1.1, -.2], [disco('#ffc83d'), -1.55, -1.75, -.4], [malha(estrela(), ouro()), -1.6, 1.0, -1.1], [malha(estrela(), lustro('#fff6df')), 1.62, .75, -1.1], [nota3d('#ff2e88'), 1.7, -2.6, 1.3], [malha(new THREE.SphereGeometry(.34, 40, 28), lustro('#8b5cf6', { metalness: .5 })), -1.8, -2.75, 1.5]].map(([m, x, y, z], i) => { m.d = { x, y, z, i }; cena.add(m); return m; });
 
         const trofeu = fazerTrofeu(); cena.add(trofeu);
         const [sc, sx] = folha(128, 128), sg = sx.createRadialGradient(64, 64, 0, 64, 64, 64); sg.addColorStop(0, 'rgba(0,0,0,.55)'); sg.addColorStop(1, 'rgba(0,0,0,0)'); sx.fillStyle = sg; sx.fillRect(0, 0, 128, 128);
@@ -160,34 +163,34 @@ window.VideoPalco = (function () {
 
         const textos = [], texto = (ini, fim, y, g, giro = 0) => { g.d = { ini, fim, y, giro }; cena.add(g); textos.push(g); };
         texto(.45, F.foto - .15, 2.05, letras('Quem ganhou o', { alt: .4, larg: 2.1, linhas: 1 }));
-        texto(.8, F.foto - .15, 1.45, letras('Qual é a Música?', { cor: '#ffc83d', larg: 2.42, alt: .52, linhas: 1 }));
-        texto(F.foto + .75, depois - .1, -1.32, letras(T.nomes, { cor: '#ffc83d', lado: '#6b0c3d', larg: 2.42, alt: .62, linhas: 2, camadas: 13 }), -.04);
-        texto(F.foto + 1.2, depois - .1, -1.95, letras(T.lugar, { lado: '#6b0c3d', larg: 2.1, alt: .36, linhas: 1, camadas: 7 }));
-        texto(F.foto + 1.5, depois - .1, -2.35, letras(T.pontos, { lado: '#6b0c3d', larg: 1.7, alt: .34, linhas: 1, camadas: 7 }));
+        texto(.8, F.foto - .15, 1.45, letras('Qual é a Música?', { cor: '#ffc83d', larg: 2.2, alt: .5, linhas: 1 }));
+        texto(F.foto + .75, depois - .1, -1.12, letras(T.nomes, { cor: '#ffc83d', lado: '#6b0c3d', larg: 2.2, alt: .58, linhas: 2, camadas: 13 }), -.04);
+        texto(F.foto + 1.2, depois - .1, -1.68, letras(T.lugar, { lado: '#6b0c3d', larg: 2.1, alt: .36, linhas: 1, camadas: 7 }));
+        texto(F.foto + 1.5, depois - .1, -2.03, letras(T.pontos, { lado: '#6b0c3d', larg: 1.7, alt: .34, linhas: 1, camadas: 7 }));
         const pal = [['#ff2e88', '#fff'], ['#ffc83d', '#2a0a4d'], ['#22c5e8', '#05263a'], ['#fff6df', '#3b0f78'], ['#2df5b0', '#05332a']], placas = [];
         paginas.forEach((p, k) => {
             const ini = F.paginas[k], fim = F.paginas[k + 1] ?? F.podio ?? F.fim;
-            texto(ini + .2, fim - .1, .32, letras(k ? 'E mais estas' : T.acertos, { larg: 2.42, alt: .42, linhas: 1, camadas: 8 }));
-            p.forEach((m, i) => { const b = plaquinha(m, ...pal[(i + k * 2) % 5]); b.d = { ini: ini + .55 + i * .34, fim: fim - .1, y: -.24 - i * .5, i }; cena.add(b); placas.push(b); });
+            texto(ini + .2, fim - .1, .3, letras(k ? 'E mais estas' : T.acertos, { larg: 2.2, alt: .42, linhas: 1, camadas: 8 }));
+            p.forEach((m, i) => { const b = plaquinha(m, ...pal[(i + k * 2) % 5]); b.d = { ini: ini + .55 + i * .34, fim: fim - .1, y: -.2 - i * .43, i }; cena.add(b); placas.push(b); });
         });
         // pódio: três degraus sobem com a foto de cada pessoa
         const degraus = [];
         if (F.podio) {
-            texto(F.podio + .2, F.fim - .1, 2.4, letras('O pódio', { larg: 2, alt: .5, linhas: 1, camadas: 9, lado: '#7a1a10' }));
-            const lugar = [[0, 1.45, .5], [-.86, .98, .36], [.86, .72, .36]], metal = ['#ffbe2e', '#dfe3f5', '#e08e4d'];
+            texto(F.podio + .2, F.fim - .1, 1.92, letras('O pódio', { larg: 2, alt: .5, linhas: 1, camadas: 9, lado: '#7a1a10' }));
+            const lugar = [[0, 1.45, .5], [-.86, .98, .36], [.86, .72, .36]], metal = ['#ffcf3d', '#dfe3f5', '#e08e4d'];
             o.podio.slice(0, 3).forEach((p, i) => {
-                const [x, h, r] = lugar[i], g = new THREE.Group(), l = .8;
-                g.add(malha(chapa(retangulo(l, h, .06), .55, .025), new THREE.MeshStandardMaterial({ color: tinta(metal[p.lugar - 1] || metal[2]), metalness: .55, roughness: .3 }), 0, h / 2, -.3));
+                const [x, h0, r] = lugar[i], h = p.lugar === 1 ? 1.45 : h0, g = new THREE.Group(), l = .8;
+                g.add(malha(chapa(retangulo(l, h, .06), .55, .025), new THREE.MeshStandardMaterial({ color: tinta(metal[p.lugar - 1] || metal[2]), metalness: .25, roughness: .3 }), 0, h / 2, -.3));
                 const n = letras(`${p.lugar}º`, { cor: '#2a0a4d', larg: .6, alt: .44, linhas: 1, camadas: 0 }); n.position.set(0, h - .32, .29); g.add(n);
                 const pt = letras(String(p.pontos), { cor: '#2a0a4d', larg: .62, alt: .2, linhas: 1, camadas: 0 }); pt.position.set(0, h - .62, .29); g.add(pt);
-                const nm = letras(p.nome.split(/\s+/)[0], { larg: .84, alt: .24, linhas: 1, camadas: 5, lado: '#7a1a10' }); nm.position.set(0, h + .2, .2); g.add(nm);
+                const nm = letras(curto(p.nome), { larg: .84, alt: .24, linhas: 1, camadas: 5, lado: '#7a1a10' }); nm.position.set(0, h + .2, .2); g.add(nm);
                 const m = medalha([p], r, p.lugar === 1); m.position.set(0, h + .42 + r, 0); g.add(m); g.med = m;
                 g.d = { ini: F.podio + [1.15, .75, .35][i], x, h }; cena.add(g); degraus.push(g);
             });
         }
-        texto(F.fim + .3, total + 9, 1.9, letras('Qual é a Música?', { cor: '#ffc83d', larg: 2.44, alt: .56, linhas: 1, camadas: 12 }));
-        texto(F.fim + .8, total + 9, -1.72, letras('Na próxima, quero ver você!', { larg: 2.3, alt: .36, linhas: 2, camadas: 8 }));
-        if (o.data) texto(F.fim + 1.2, total + 9, -2.4, letras(o.data, { larg: 1.9, alt: .22, linhas: 1, camadas: 4 }));
+        texto(F.fim + .3, total + 9, 1.9, letras('Qual é a Música?', { cor: '#ffc83d', larg: 2.2, alt: .52, linhas: 1, camadas: 12 }));
+        texto(F.fim + .8, total + 9, -1.5, letras('Na próxima, quero ver você!', { larg: 2.1, alt: .33, linhas: 2, camadas: 8 }));
+        if (o.data) texto(F.fim + 1.2, total + 9, -2.05, letras(o.data, { larg: 1.9, alt: .22, linhas: 1, camadas: 4 }));
 
         // medalha: [tempo, x, y, z, giroX, giroY, giroZ, tamanho]
         const P2 = Math.PI * 2, alto = [0, 1.55, 0, 0, P2 * 2, 0, .62], cheio = [0, .52, .4, 0, P2 * 2, 0, 1.02];
@@ -252,14 +255,14 @@ window.VideoPalco = (function () {
                 paginas[k].forEach((m, i) => { const q = (u - .5 - i * .34) * 2.2; if (q <= 0) return; const y = 600 + i * 122; x.save(); x.translate((1 - pulo(q)) * (i % 2 ? 700 : -700), 0); x.fillStyle = pal[i]; x.beginPath(); if (x.roundRect) x.roundRect(45, y - 50, 630, 104, 30); else x.rect(45, y - 50, 630, 104); x.fill(); x.fillStyle = i ? '#2a0a4d' : '#fff'; x.textAlign = 'left'; x.textBaseline = 'middle'; x.font = `400 42px ${FONTE}`; x.fillText(cortar(x, m.t, 570), 76, y - 16); x.font = TEXTO.replace('{t}', 26); x.fillText(cortar(x, m.a, 570), 76, y + 26); x.restore(); });
                 confete(t); return;
             }
-            if (F.podio && t < F.fim) { const u = t - F.podio; fundo('#ff8a00', '#8f1d3f', t); escreve('O pódio', 200, 110, '#ffc83d', u * 2); [[360, 480, 115], [135, 330, 85], [585, 250, 85]].forEach(([cx, h, r], i) => { const p = o.podio[i]; if (!p) return; const q = pulo((u - [1.1, .7, .3][i]) * 1.6), y = A - h * Math.max(0, q); if (q <= 0) return; x.fillStyle = ['#ffbe2e', '#dfe3f5', '#e08e4d'][p.lugar - 1] || '#e08e4d'; x.fillRect(cx - 105, y, 210, h + 40); x.fillStyle = '#2a0a4d'; x.textAlign = 'center'; x.font = `400 70px ${FONTE}`; x.fillText(`${p.lugar}º`, cx, y + 60); x.font = `400 38px ${FONTE}`; x.fillText(p.pontos, cx, y + 120); x.fillStyle = '#fff'; x.fillText(cortar(x, p.nome.split(/\s+/)[0], 205), cx, y - 30); roda(caras[i], cx, y - 70 - r, r, 1); }); confete(t); return; }
+            if (F.podio && t < F.fim) { const u = t - F.podio; fundo('#ff8a00', '#8f1d3f', t); escreve('O pódio', 200, 110, '#ffc83d', u * 2); [[360, 480, 115], [135, 330, 85], [585, 250, 85]].forEach(([cx, h0, r], i) => { const p = o.podio[i]; if (!p) return; const h = p.lugar === 1 ? 480 : h0; const q = pulo((u - [1.1, .7, .3][i]) * 1.6), y = A - h * Math.max(0, q); if (q <= 0) return; x.fillStyle = ['#ffbe2e', '#dfe3f5', '#e08e4d'][p.lugar - 1] || '#e08e4d'; x.fillRect(cx - 105, y, 210, h + 40); x.fillStyle = '#2a0a4d'; x.textAlign = 'center'; x.font = `400 70px ${FONTE}`; x.fillText(`${p.lugar}º`, cx, y + 60); x.font = `400 38px ${FONTE}`; x.fillText(p.pontos, cx, y + 120); x.fillStyle = '#fff'; x.fillText(cortar(x, curto(p.nome), 205), cx, y - 22); roda(caras[i], cx, y - 62 - r * 1.1, r, 1); }); confete(t); return; }
             const u = t - F.fim; fundo('#6d28d9', '#160440', t); emoji('🏆', 640, 340, u * 2, t); escreve('Qual é a Música?', 300, 96, '#ffc83d', (u - .3) * 2); escreve('Na próxima, quero ver você!', 960, 60, '#fff', (u - .8) * 2); if (o.data) escreve(o.data, 1070, 40, '#fff', (u - 1.2) * 2); confete(t);
         }
         return { tela, total, boom: F.foto - .4, pintar, melhor: F.foto + 2.6 };
     }
     let sem3d = false;
     function montar(o) {
-        if (window.THREE && !sem3d) { try { const m = montar3d(o); m.pintar(.01); return m; } catch (e) { console.error(e); sem3d = true; } }
+        if (window.THREE && !sem3d) { try { const m = montar3d(o); m.pintar(.01); return m; } catch (e) { console.warn(e); sem3d = true; montar.erro = e; } }
         return montar2d(o);
     }
     return { montar, montar2d };
