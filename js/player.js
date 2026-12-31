@@ -59,6 +59,7 @@
         document.getElementById('searchForm').addEventListener('submit', searchMusic);
         document.getElementById('linkForm').addEventListener('submit', usePastedLink);
         document.getElementById('applauseBtn').addEventListener('click', sendApplause);
+        document.getElementById('qVideoBtn').addEventListener('click', function () { if (lastMatch) window.VideoCampeao.abrir(lastMatch); });
         document.getElementById('photoCaptureBtn').addEventListener('click', openPhotoModal);
         document.getElementById('closePhotoBtn').addEventListener('click', closePhotoModal);
         document.getElementById('discardPhotoBtn').addEventListener('click', closePhotoModal);
@@ -1343,6 +1344,7 @@
         card.hidden = false;
         quizState.last = q;
         renderQuizBoard(q);
+        document.getElementById('qVideoBtn').hidden = true;
         var opts = document.getElementById('qOptions');
         var result = document.getElementById('qResult');
         var sing = document.getElementById('qSingBtn');
@@ -1505,6 +1507,32 @@
             opts.appendChild(card);
         });
         if (won && navigator.vibrate) navigator.vibrate([120, 60, 120, 60, 240]);
+        lastMatch = champs.length ? matchForVideo(q, champs) : null;
+        showVideoButton('🎬 Vídeo de quem ganhou');
+    }
+
+    // ---------- Vídeo de quem ganhou ----------
+    // Fica só na memória deste celular, com as fotos que ele já mostrou. Vale até a próxima partida acabar.
+    var lastMatch = null;
+
+    function matchForVideo(q, champs) {
+        var photo = function (r) {
+            var p = participants[r.id];
+            return U.safeDataImage((p && p.photo) || boardPhotos[r.id] || (r.id === player.id && player.photo) || '') || null;
+        };
+        return {
+            campeoes: champs.slice(0, 3).map(function (c) { return { nome: c.name, pontos: c.points, acertos: c.hits, foto: photo(c) }; }),
+            podio: q.board.filter(function (r) { return r.points > 0; }).slice(0, 3).map(function (r) { return { nome: r.name, pontos: r.points, lugar: r.place, foto: photo(r) }; }),
+            musicas: (q.songs || []).map(function (s) { var p = String(s).split(' — '); return { t: p[0], a: p.slice(1).join(' — ') }; }),
+            rodadas: q.total || 10,
+            data: new Date().toLocaleDateString('pt-BR', { day: 'numeric', month: 'long', year: 'numeric' })
+        };
+    }
+
+    function showVideoButton(label) {
+        var b = document.getElementById('qVideoBtn');
+        b.hidden = !lastMatch || !window.VideoCampeao;
+        b.textContent = label;
     }
 
     // Tela de entrada: a TV mostra o QR Code até alguém tocar em Iniciar.
@@ -1521,6 +1549,7 @@
         document.getElementById('qResult').hidden = true;
         document.getElementById('qSingBtn').hidden = true;
         renderQuizBoard(null);
+        showVideoButton('🎬 Vídeo da última partida');
         document.getElementById('quizCard').hidden = false;
     }
 

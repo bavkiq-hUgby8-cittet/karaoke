@@ -13,7 +13,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Outfit:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="css/player.css?v=20261225a">
-    <link rel="stylesheet" href="css/player-theme.css?v=20261231b">
+    <link rel="stylesheet" href="css/player-theme.css?v=20261231c">
 </head>
 <body>
     <div class="container">
@@ -76,6 +76,7 @@
                 <h2 id="qTitle">🎵 Qual é a música?</h2>
                 <p class="quiz-hint" id="qHint">Ouça na TV e toque na resposta. Quanto mais rápido, mais pontos.</p>
                 <div class="quiz-btns" id="qOptions"></div>
+                <button class="action-btn btn-video" id="qVideoBtn" type="button" hidden>🎬 Vídeo de quem ganhou</button>
                 <div class="quiz-result" id="qResult" hidden></div>
                 <button class="action-btn btn-sing-this" id="qSingBtn" type="button" hidden>🎤 Quero cantar essa!</button>
                 <div class="quiz-mine" id="qMine"></div>
@@ -268,6 +269,7 @@
     <script src="vendor/html2canvas.min.js"></script>
     <script src="js/config.js?v=20261225a"></script>
     <script src="js/util.js?v=20261225a"></script>
-    <script src="js/player.js?v=20261231b"></script>
+    <script src="js/video-campeao.js?v=20261231c"></script>
+    <script src="js/player.js?v=20261231c"></script>
 </body>
 </html>
