@@ -3,6 +3,7 @@
 
     var U = window.KaraokeUtil;
     var CFG = window.KARAOKE;
+    var Votacao = window.KaraokeVotacao;
     var db;
     var gameRef;
     var currentSinger = null;
@@ -32,6 +33,11 @@
     var participantsMap = {};
     var applauseBy = {};
     var lastScores = null;
+    var lastVoting = null;
+    var serverOffset = 0;
+    var allVotedAt = 0;
+    var EARLY_MIN = 6;      // segundos mínimos de votação aberta
+    var EARLY_GRACE = 3;    // depois que todos votam, tempo para mudar de ideia
 
     document.addEventListener('DOMContentLoaded', init);
     document.addEventListener('visibilitychange', function () {
@@ -264,6 +270,10 @@
             var on = snap.val() === true;
             setStatus(on, on ? 'Conectado' : 'Reconectando...');
         });
+        // TV com a hora errada fecharia a votação antes do tempo.
+        db.ref('.info/serverTimeOffset').on('value', function (snap) {
+            serverOffset = Number(snap.val()) || 0;
+        });
 
         var onErr = function (err) {
             console.error(err);
@@ -288,6 +298,8 @@
             var n = val ? Object.keys(val).length : 0;
             participantsN = n;
             participantsMap = val || {};
+            Votacao.people(participantsMap);
+            if (overlayOpen && !endingVote && lastVoting) Votacao.render(lastVoting);
             document.getElementById('participantsCount').textContent = '👥 ' + n;
             updateApplauseMeter();
         }, onErr);
@@ -1027,6 +1039,7 @@
                 partnerName: isDuelItem(singer) ? (singer.partner.name || 'Alguém') : null,
                 partnerPhoto: isDuelItem(singer) ? (U.safeDataImage(singer.partner.photo) || null) : null,
                 active: true,
+                seconds: CFG.voteSeconds,
                 startTime: firebase.database.ServerValue.TIMESTAMP
             };
         }).catch(function (err) {
@@ -1043,22 +1056,10 @@
             return;
         }
         votingActive = true;
-        var values = Object.keys(voting.votes || {}).map(function (key) {
-            return Number(voting.votes[key]);
-        }).filter(function (n) { return !isNaN(n); });
-        var count = values.length;
-        var avg = count ? values.reduce(function (a, b) { return a + b; }, 0) / count : 0;
-        if (voting.duel) {
-            var t = duelTally(voting);
-            document.getElementById('statVotes').textContent = String(t.a + t.b);
-            document.getElementById('statAvg').textContent = t.a + ' x ' + t.b;
-        } else {
-            document.getElementById('statVotes').textContent = String(count);
-            document.getElementById('statAvg').textContent = count ? avg.toFixed(1) : '–';
-        }
-        document.querySelector('#statAvg + .label').textContent = voting.duel ? '⚔️ A x B' : '⭐ Média';
+        lastVoting = voting;
         document.getElementById('statApplause').textContent = String(voting.applause || 0);
         if (!overlayOpen && voting.startTime) openVotingOverlay(voting);
+        else if (overlayOpen && !endingVote) Votacao.render(voting);
     }
 
     function duelTally(voting) {
@@ -1074,30 +1075,42 @@
         overlayOpen = true;
         endingVote = false;
         document.getElementById('votingOverlay').classList.add('show');
-        document.getElementById('votingAlert').textContent = voting.duel ? 'Quem cantou melhor? Vote A ou B no celular!' : 'Vote no celular!';
         document.getElementById('votingSinger').textContent = voting.duel
             ? 'A · ' + (voting.singerName || '') + ' ⚔️ B · ' + (voting.partnerName || '')
             : (voting.singerName || '');
         document.getElementById('votingSong').textContent = U.decodeHtml(voting.singerSong || '');
         startSlideshow();
 
-        var total = CFG.voteSeconds;
+        // TV antiga abriu a votação: ela fecha em 20.
+        var total = Number(voting.seconds) || 20;
         var timerEl = document.getElementById('votingTimer');
-        var localStart = Date.now();
-        var alreadyElapsed = 0;
-        if (typeof voting.startTime === 'number') {
-            alreadyElapsed = Math.max(0, Math.floor((Date.now() - voting.startTime) / 1000));
-        }
+        var alertEl = document.getElementById('votingAlert');
+        var elapsedNow = function () {
+            var start = Number((lastVoting || voting).startTime) || voting.startTime;
+            return Math.max(0, (Date.now() + serverOffset - start) / 1000);
+        };
+        allVotedAt = 0;
+        Votacao.render(voting);
+        Votacao.open(elapsedNow() < 3);
         var tick = function () {
-            var elapsed = alreadyElapsed + Math.floor((Date.now() - localStart) / 1000);
-            var remaining = Math.max(0, total - elapsed);
+            var elapsed = elapsedNow();
+            var exact = Math.max(0, total - elapsed);
+            var remaining = Math.ceil(exact);
             timerEl.textContent = String(remaining);
             timerEl.classList.toggle('urgent', remaining <= 5);
-            var exact = Math.max(0, total - alreadyElapsed - (Date.now() - localStart) / 1000);
             var ring = document.getElementById('votingRing');
             ring.style.strokeDashoffset = String(326.73 * (1 - exact / total));
             ring.classList.toggle('urgent', remaining <= 5);
-            if (remaining <= 0) finishVoting();
+            var st = Votacao.status(lastVoting || voting);
+            var text = Votacao.alertText(st, remaining, voting.duel);
+            if (alertEl.textContent !== text) alertEl.textContent = text;
+            // Todos votaram: fecha antes. Se há celular apagado há pouco, espera o tempo todo.
+            var done = st.voted > 0 && !st.missing.length && !st.away;
+            if (!done) allVotedAt = 0;
+            else if (!allVotedAt) allVotedAt = Date.now();
+            var early = done && elapsed >= EARLY_MIN && Date.now() - allVotedAt >= EARLY_GRACE * 1000;
+            // Quase um segundo a mais que o celular, para o voto do último instante chegar.
+            if (elapsed >= total + 0.8 || early) finishVoting();
         };
         voteTick = tick;
         tick();
@@ -1247,6 +1260,8 @@
         votingActive = false;
         clearInterval(votingTimer);
         clearInterval(slideTimer);
+        lastVoting = null;
+        Votacao.close();
         document.getElementById('votingOverlay').classList.remove('show');
     }
 

@@ -14,6 +14,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Outfit:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="css/player.css?v=20261225a">
     <link rel="stylesheet" href="css/player-theme.css?v=20261231c">
+    <link rel="stylesheet" href="css/votacao-celular.css?v=20261231d">
 </head>
 <body>
     <div class="container">
@@ -139,26 +140,6 @@
                 <button class="photo-capture-btn" id="photoCaptureBtn" type="button">📸 Tirar foto pro telão</button>
             </div>
 
-            <div class="card voting-card" id="votingCard" hidden>
-                <div class="vote-alert">⭐ Dê a sua nota!</div>
-                <div class="singer-name" id="votingFor">–</div>
-                <div class="song-name" id="votingSong"></div>
-                <div class="vote-timer-big" id="voteTimerBig">20</div>
-                <div class="stars" id="votingStars" role="radiogroup" aria-label="Nota de 1 a 5">
-                    <button class="vote-star" type="button" data-value="1" aria-label="1 estrela">⭐</button>
-                    <button class="vote-star" type="button" data-value="2" aria-label="2 estrelas">⭐</button>
-                    <button class="vote-star" type="button" data-value="3" aria-label="3 estrelas">⭐</button>
-                    <button class="vote-star" type="button" data-value="4" aria-label="4 estrelas">⭐</button>
-                    <button class="vote-star" type="button" data-value="5" aria-label="5 estrelas">⭐</button>
-                </div>
-                <button class="vote-btn" id="voteBtn" type="button" disabled>Toque nas estrelas</button>
-                <div class="d-vote" id="voteDuelBtns" hidden>
-                    <button class="quiz-btn q0" id="voteDuelA" type="button">A</button>
-                    <button class="quiz-btn q1" id="voteDuelB" type="button">B</button>
-                </div>
-            </div>
-
-
             <div class="card duel-invite-card" id="duelInviteCard" hidden>
                 <h2>⚔️ Cantar em duelo?</h2>
                 <p class="invite-text" id="duelInviteText">Chame alguém da sala para dividir a sua música. A pessoa aceita no celular dela.</p>
@@ -204,6 +185,41 @@
             </div>
             <button class="action-btn btn-secondary" id="cancelSearchBtn" type="button">← Cancelar</button>
         </section>
+    </div>
+
+    <!-- Hora de votar: abre por cima de qualquer tela quando a música acaba. -->
+    <div class="vt" id="votingCard" role="dialog" aria-modal="true" aria-labelledby="vtTitle" tabindex="-1" hidden>
+        <div class="vt-splash" id="vtSplash" hidden>
+            <div class="vt-splash-star" aria-hidden="true">⭐</div>
+            <b>Hora de votar!</b>
+            <span>A música acabou</span>
+        </div>
+        <div class="vt-body">
+            <div class="vt-head">
+                <div class="vt-title" id="vtTitle">Hora de votar!</div>
+                <div class="vt-clock"><span id="voteTimerBig">30</span></div>
+            </div>
+            <div class="vt-bar" aria-hidden="true"><div id="vtBar"></div></div>
+            <div class="vt-who">
+                <div class="vt-avatar" id="vtAvatar" aria-hidden="true">🎤</div>
+                <div class="vt-singer" id="votingFor">–</div>
+                <div class="vt-song" id="votingSong"></div>
+            </div>
+            <div class="vt-ask" id="vtAsk">Que nota você dá?</div>
+            <div class="vt-stars" id="votingStars" role="radiogroup" aria-label="Nota de 1 a 5">
+                <button class="vote-star" type="button" role="radio" aria-checked="false" data-value="1" aria-label="1 estrela"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1.8l3.1 6.5 7.1.9-5.2 4.9 1.3 7.1L12 17.7l-6.3 3.5L7 14.1 1.8 9.2l7.1-.9z"/></svg></button>
+                <button class="vote-star" type="button" role="radio" aria-checked="false" data-value="2" aria-label="2 estrelas"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1.8l3.1 6.5 7.1.9-5.2 4.9 1.3 7.1L12 17.7l-6.3 3.5L7 14.1 1.8 9.2l7.1-.9z"/></svg></button>
+                <button class="vote-star" type="button" role="radio" aria-checked="false" data-value="3" aria-label="3 estrelas"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1.8l3.1 6.5 7.1.9-5.2 4.9 1.3 7.1L12 17.7l-6.3 3.5L7 14.1 1.8 9.2l7.1-.9z"/></svg></button>
+                <button class="vote-star" type="button" role="radio" aria-checked="false" data-value="4" aria-label="4 estrelas"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1.8l3.1 6.5 7.1.9-5.2 4.9 1.3 7.1L12 17.7l-6.3 3.5L7 14.1 1.8 9.2l7.1-.9z"/></svg></button>
+                <button class="vote-star" type="button" role="radio" aria-checked="false" data-value="5" aria-label="5 estrelas"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1.8l3.1 6.5 7.1.9-5.2 4.9 1.3 7.1L12 17.7l-6.3 3.5L7 14.1 1.8 9.2l7.1-.9z"/></svg></button>
+            </div>
+            <div class="vt-duel" id="voteDuelBtns" hidden>
+                <button class="quiz-btn q0" id="voteDuelA" type="button">A</button>
+                <button class="quiz-btn q1" id="voteDuelB" type="button">B</button>
+            </div>
+            <div class="vt-status" id="vtStatus" aria-live="polite">Toque em uma estrela</div>
+            <button class="vt-close" id="vtClose" type="button" hidden>Voltar</button>
+        </div>
     </div>
 
     <div class="photo-modal" id="photoModal" role="dialog" aria-modal="true" aria-labelledby="photoModalStatus">
@@ -267,9 +283,9 @@
     <script src="https://www.gstatic.com/firebasejs/12.6.0/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/12.6.0/firebase-database-compat.js"></script>
     <script src="vendor/html2canvas.min.js"></script>
-    <script src="js/config.js?v=20261225a"></script>
+    <script src="js/config.js?v=20261231d"></script>
     <script src="js/util.js?v=20261225a"></script>
     <script src="js/video-campeao.js?v=20261231c"></script>
-    <script src="js/player.js?v=20261231c"></script>
+    <script src="js/player.js?v=20261231d"></script>
 </body>
 </html>
