@@ -67,11 +67,17 @@
 
     // Placar dos jogos (todos os modos menos o Karaokê somam aqui)
     var gameScores = null;
+    var matchRows = null;      // placar da partida em andamento (Qual é a Música)
+    function setMatchBoard(rows) {
+        matchRows = rows;
+        if (busy()) $('scoreTitle').textContent = rows ? 'Placar da partida' : 'Placar dos jogos';
+        renderGameScores();
+    }
     function renderGameScores() {
         if (!busy()) return;
         var U = window.KaraokeUtil;
         var list = $('scoreboard');
-        var rows = U.scoreRows(gameScores);
+        var rows = matchRows ? matchRows.filter(function (r) { return r.points > 0; }) : U.scoreRows(gameScores);
         list.replaceChildren();
         if (!rows.length) {
             list.appendChild(TV().emptyState('🎮', 'Ninguém pontuou ainda'));
@@ -146,6 +152,7 @@
         setButtons: setButtons,
         addPoints: addPoints,
         renderGameScores: renderGameScores,
+        setMatchBoard: setMatchBoard,
         resetGameScores: function () { TV().ref().child('quizScores').remove(); }
     };
 })();

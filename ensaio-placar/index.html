@@ -966,6 +966,31 @@ body.palco .quiz-stage.lobby ~ .mini-qr { display: none; }
 .lobby-rounds button { min-width: 4.6rem; padding: 0.45rem 1.2rem; border-radius: 999px; font-family: var(--display); font-size: 1.8rem; background: var(--glass-2); border: 0.15rem solid var(--line); transition: transform 0.15s; }
 .lobby-rounds button.on { color: #062018; background: linear-gradient(180deg, #a8ffe0, var(--mint)); border-color: #d8fff0; transform: scale(1.08); }
 
+.lobby-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 1.2rem; }
+.lobby-actions .ctrl-btn { font-size: 1.2rem; padding: 0.7rem 1.4rem; border-color: rgba(34, 228, 255, 0.5); }
+
+/* Demonstração: a TV joga sozinha ao lado do QR Code */
+.demo-panel, .demo-call { display: none; }
+.quiz-stage.demo .demo-panel { display: flex; flex-direction: column; gap: 0.8rem; width: 100%; }
+.quiz-stage.demo .demo-call { display: block; font-family: var(--display); font-size: 2.4rem; line-height: 1; color: var(--gold); text-shadow: 0 0.12em 0 #5b1aa8; animation: pulse 1.4s ease-in-out infinite; }
+.quiz-stage.demo .lobby-qr > p:not(.demo-call), .quiz-stage.demo #quizLobbyTitle, .quiz-stage.demo .lobby-rounds, .quiz-stage.demo .lobby-hint { display: none; }
+.quiz-stage.demo .lobby-qr .qr-tile { width: 25rem; height: 25rem; animation: glowPulse 2s ease-in-out infinite; }
+.quiz-stage.demo .lobby-people { max-height: 2.7rem; }
+.quiz-stage.demo .lobby-side { gap: 0.8rem; }
+.quiz-stage.demo .btn-big { font-size: 1.5rem; padding: 0.7rem 2.2rem; }
+.demo-tag { align-self: flex-start; padding: 0.25rem 0.9rem; border-radius: 999px; font-size: 1rem; font-weight: 800; color: #02222a; background: var(--cyan); }
+.demo-q { font-family: var(--display); font-size: 2.3rem; line-height: 1.05; }
+.demo-panel .quiz-options { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.demo-panel .quiz-options .opt { min-width: 0; padding: 0.5rem 0.7rem; gap: 0.6rem; }
+.demo-panel .quiz-options .opt span { font-size: 1.15rem; display: block; white-space: nowrap; }
+.demo-panel .quiz-options .opt small { font-size: 0.85rem; overflow: hidden; text-overflow: ellipsis; }
+.demo-panel .quiz-timer { flex: none; }
+.demo-answers { min-height: 3rem; display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.demo-chip { height: 2.6rem; display: inline-flex; align-items: center; padding: 0 1rem; border-radius: 999px; font-size: 1.15rem; font-weight: 800; background: linear-gradient(135deg, var(--violet), var(--magenta)); animation: popIn 0.4s ease both; }
+.demo-chip.m1 { color: #2a0a00; background: linear-gradient(100deg, #fff1b8, var(--gold) 55%, var(--orange)); }
+.demo-chip.m2 { color: #1c1440; background: linear-gradient(100deg, #fff, #c3c3ea); }
+.demo-chip.m3 { color: #2a0a00; background: linear-gradient(100deg, #ffd3a8, #d98a4a); }
+
 /* Fim da partida: pódio com as fotos, quem ganhou bem grande */
 .quiz-podium { display: none; }
 .quiz-stage.party { padding: 2% 3% 1.5%; background: radial-gradient(60% 70% at 50% 45%, rgba(255, 200, 61, 0.35), transparent 70%), linear-gradient(160deg, #3a0f6e, #0b0420 75%); }
@@ -974,7 +999,7 @@ body.palco .quiz-stage.lobby ~ .mini-qr { display: none; }
 .quiz-stage.party .quiz-podium { min-height: 0; display: flex; flex-direction: column; align-items: center; gap: 0.5rem; }
 .quiz-stage.party .quiz-top { position: relative; z-index: 1; }
 .podium-rays { position: absolute; left: 50%; top: 45%; width: 110rem; height: 110rem; margin: -55rem 0 0 -55rem; border-radius: 50%; opacity: 0.16; will-change: transform; background: repeating-conic-gradient(#ffc83d 0 9deg, transparent 9deg 18deg); animation: spin 40s linear infinite; }
-.podium-eyebrow { position: relative; font-family: var(--display); font-size: 2.4rem; line-height: 1; color: var(--gold); text-shadow: 0 0.12em 0 #5b1aa8; }
+.podium-eyebrow { position: absolute; left: 3.2%; top: 4.6rem; max-width: 18rem; font-family: var(--display); font-size: 3.2rem; line-height: 1.05; color: var(--gold); text-shadow: 0 0.12em 0 #5b1aa8; }
 .podium-steps { position: relative; flex: 1; min-height: 0; width: 100%; display: flex; align-items: flex-end; justify-content: center; gap: 1.4rem; }
 .pod { flex: 0 1 15rem; min-width: 0; display: flex; flex-direction: column; align-items: center; animation: rise 0.6s ease both; }
 .pod-1 { order: 2; flex-basis: 24rem; animation-delay: 1s; } .pod-2 { order: 1; animation-delay: 0.5s; } .pod-3 { order: 3; }
@@ -1003,7 +1028,7 @@ body.palco .quiz-stage.lobby ~ .mini-qr { display: none; }
 .quiz-confetti { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 3; }
 @media (max-width: 760px), (max-aspect-ratio: 4/5) {
     .lobby-rounds { font-size: 0.8rem; gap: 0.3rem; } .lobby-rounds button { font-size: 0.9rem; min-width: 2.2rem; padding: 0.15rem 0.5rem; }
-    .podium-eyebrow { font-size: 0.9rem; } .podium-steps { gap: 0.4rem; } .podium-rest, .pod-hits { display: none; }
+    .podium-eyebrow { font-size: 0.9rem; top: 1.6rem; max-width: 6rem; } .podium-steps { gap: 0.4rem; } .podium-rest, .pod-hits { display: none; }
     .pod-av { width: 2.4rem; height: 2.4rem; font-size: 1.2rem; } .pod.champ .pod-av, .podium-steps.tie .pod.champ .pod-av { width: 4.4rem; height: 4.4rem; font-size: 2rem; }
     .pod-crown { font-size: 1.4rem; top: -1rem; } .pod-name, .pod.champ .pod-name, .podium-steps.tie .pod.champ .pod-name { font-size: 0.85rem; margin-top: 0.2rem; }
     .pod-pts, .pod.champ .pod-pts { font-size: 0.75rem; } .pod-block.pod-block { height: 1.2rem; font-size: 0.8rem; } .podium-song { font-size: 0.7rem; min-height: 0; }
@@ -1101,9 +1126,17 @@ body.palco .quiz-stage.lobby ~ .mini-qr { display: none; }
                                 <div class="lobby-qr">
                                     <div class="qr-tile"><img id="quizLobbyQr" alt="QR Code para entrar no jogo" width="300" height="300"></div>
                                     <p>Aponte a câmera e entre</p>
+                                    <p class="demo-call">Entre agora e jogue!</p>
                                 </div>
                                 <div class="lobby-side">
                                     <h2 class="quiz-q" id="quizLobbyTitle">🎵 Qual é a Música</h2>
+                                    <div class="demo-panel" aria-hidden="true">
+                                        <p class="demo-tag">Demonstração · jogadores de exemplo</p>
+                                        <p class="demo-q" id="demoQuestion">Qual é a música?</p>
+                                        <ol class="quiz-options" id="demoOptions"></ol>
+                                        <div class="quiz-timer"><div class="quiz-timer-fill" id="demoTimerFill"></div></div>
+                                        <div class="demo-answers" id="demoAnswers"></div>
+                                    </div>
                                     <p class="lobby-count" id="quizLobbyCount" aria-live="polite">Ninguém entrou ainda</p>
                                     <div class="lobby-people" id="quizLobbyPeople"></div>
                                     <div class="lobby-rounds" id="quizRounds" role="group" aria-label="Quantas rodadas">
@@ -1112,7 +1145,10 @@ body.palco .quiz-stage.lobby ~ .mini-qr { display: none; }
                                         <button type="button" data-rounds="15">15</button>
                                         <button type="button" data-rounds="20">20</button>
                                     </div>
-                                    <button class="btn-big" id="quizStart" type="button">▶ Iniciar</button>
+                                    <div class="lobby-actions">
+                                        <button class="btn-big" id="quizStart" type="button">▶ Iniciar</button>
+                                        <button class="ctrl-btn" id="quizDemoBtn" type="button" hidden>📺 Demonstração</button>
+                                    </div>
                                     <p class="lobby-hint">Toque em Iniciar quando todos entrarem. <span id="quizLobbyLeft"></span></p>
                                 </div>
                             </div>
@@ -3571,6 +3607,13 @@ window.KARAOKE_MUSICAS = [
 
     var U = window.KaraokeUtil;
     var SONGS = (window.KARAOKE_MUSICAS || []).filter(function (x) { return (x.i || x.o) && !x.d; });   // d = só da demonstração
+    var DEMO = (window.KARAOKE_MUSICAS || []).filter(function (x) { return (x.i || x.o) && x.d; });
+    var DEMO_SECONDS = 14;
+    var DEMO_NAMES = ['Lia', 'Bento', 'Tio Zeca', 'Aurora', 'Dudu', 'Clarice', 'Nico', 'Teresa'];
+    var demoOn = false;
+    var demoToken = 0;
+    var demoDeck = [];
+    var demoTimers = [];
     var ROUNDS = 10;
     var ROUND_CHOICES = [10, 15, 20];
     var rounds = ROUNDS;       // escolhido na tela de entrada do Qual é a Música
@@ -3671,6 +3714,7 @@ window.KARAOKE_MUSICAS = [
     }
 
     function closeLobby() {
+        stopDemo();
         if (lobbyRef) { lobbyRef.off('value', lobbyCb); lobbyRef = null; }
         $('quizLobby').hidden = true;
         $('quizStage').classList.remove('lobby');
@@ -3822,7 +3866,8 @@ window.KARAOKE_MUSICAS = [
     }
 
     function buttons() {
-        if (phase === 'lobby') Modes().setButtons({ label: 'Iniciar', icon: '▶' }, null);
+        if (phase === 'lobby') Modes().setButtons({ label: 'Iniciar', icon: '▶' }, !DEMO.length ? null
+            : demoOn ? { label: 'Parar demonstração', icon: '⏹' } : { label: 'Demonstração', icon: '📺' });
         else if (phase === 'playing') Modes().setButtons({ label: 'Pular música', icon: '⏭' }, { label: 'Revelar', icon: '👀' });
         else if (phase === 'end') Modes().setButtons({ label: 'Jogar de novo', icon: '🔁' }, null);
         else if (phase === 'empty') Modes().setButtons({ label: 'Ver placar', icon: '🏆' }, { label: 'Repetir músicas', icon: '🔁' });
@@ -4062,7 +4107,8 @@ window.KARAOKE_MUSICAS = [
     }
 
     function reveal() {
-        if (!V || phase === 'lobby') return;
+        if (!V) return;
+        if (phase === 'lobby') { toggleDemo(); return; }
         if (phase === 'empty') { repeatSongs(); return; }
         if (phase !== 'playing' || !round) { next(); return; }
         phase = 'reveal';
@@ -4251,6 +4297,97 @@ window.KARAOKE_MUSICAS = [
             var ms = times[w.id];
             return { id: w.id, name: w.name, time: isFinite(ms) ? (Math.min(V.seconds * 1000, ms) / 1000).toFixed(1).replace('.', ',') + ' s' : '', pts: '+' + w.pts };
         }));
+    }
+
+    // ---------- Demonstração: a TV joga sozinha na entrada para chamar gente ----------
+    // Usa músicas só dela (d: 1), que nunca caem na partida, e jogadores inventados.
+    // Nada daqui vai para o banco nem para o placar. Quem entra pelo QR já aparece na tela.
+    function toggleDemo() {
+        if (demoOn) { stopDemo(); buttons(); return; }
+        if (phase !== 'lobby' || !DEMO.length) return;
+        demoOn = true;
+        $('quizStage').classList.add('demo');
+        $('quizDemoBtn').textContent = '⏹ Parar demonstração';
+        buttons();
+        demoRound();
+    }
+
+    function stopDemo() {
+        demoToken += 1;
+        demoTimers.forEach(clearTimeout);
+        demoTimers = [];
+        if (!demoOn) return;
+        demoOn = false;
+        audio.pause();
+        $('quizStage').classList.remove('demo');
+        $('quizDemoBtn').textContent = '📺 Demonstração';
+    }
+
+    function demoLater(fn, ms) {
+        var token = demoToken;
+        demoTimers.push(setTimeout(function () { if (demoOn && token === demoToken) fn(); }, ms));
+    }
+
+    function demoRound() {
+        demoTimers.forEach(clearTimeout);
+        demoTimers = [];
+        demoToken += 1;
+        var token = demoToken;
+        if (!demoDeck.length) demoDeck = shuffle(DEMO.slice());
+        var song = demoDeck.shift();
+        audioById(song).then(function (found) {
+            if (!demoOn || token !== demoToken) return;
+            if (!found) { demoLater(demoRound, 4000); return; }
+            var opts = shuffle([song].concat(shuffle(DEMO.filter(function (x) { return x !== song; })).slice(0, 3)));
+            audio.src = found.preview;
+            var p = audio.play();
+            if (p && p.catch) p.catch(function () {});
+            $('demoQuestion').textContent = 'Qual é a música?';
+            var list = $('demoOptions');
+            list.replaceChildren();
+            opts.forEach(function (o, i) {
+                var li = document.createElement('li');
+                li.className = 'opt opt-' + i;
+                var letter = document.createElement('b');
+                letter.textContent = 'ABCD'[i];
+                var txt = document.createElement('span');
+                txt.textContent = o.t;
+                var art = document.createElement('small');
+                art.textContent = o.a;
+                txt.appendChild(art);
+                li.append(letter, txt);
+                list.appendChild(li);
+            });
+            var bar = $('demoTimerFill');
+            bar.style.transition = 'none';
+            bar.style.width = '100%';
+            void bar.offsetWidth;
+            bar.style.transition = 'width ' + DEMO_SECONDS + 's linear';
+            bar.style.width = '0%';
+            var row = $('demoAnswers');
+            row.replaceChildren();
+            var at = 2 + Math.random() * 2;
+            var who = shuffle(DEMO_NAMES.slice()).slice(0, 3).map(function (name) {
+                var r = { name: name, secs: at };
+                at += 0.8 + Math.random() * 2.4;
+                return r;
+            });
+            who.forEach(function (r) { demoLater(function () { demoChip(row, r.name + ' já respondeu!', ''); }, r.secs * 1000); });
+            demoLater(function () {
+                $('demoQuestion').textContent = 'Era essa! Os mais rápidos:';
+                Array.prototype.forEach.call(list.children, function (li, i) { li.classList.add(opts[i] === song ? 'right' : 'wrong'); });
+                row.replaceChildren();
+                who.forEach(function (r, i) { demoChip(row, ['🥇', '🥈', '🥉'][i] + ' ' + r.name + ' · ' + r.secs.toFixed(1).replace('.', ',') + ' s', 'm' + (i + 1)); });
+                demoLater(demoRound, 7000);
+            }, DEMO_SECONDS * 1000);
+        });
+    }
+
+    function demoChip(row, text, cls) {
+        var c = document.createElement('span');
+        c.className = 'demo-chip ' + cls;
+        c.textContent = text;
+        row.appendChild(c);
     }
 
     // ---------- A partida: pontos de cada pessoa ----------
@@ -4617,6 +4754,10 @@ window.KARAOKE_MUSICAS = [
     });
 
     if ($('quizStart')) $('quizStart').addEventListener('click', beginGame);
+    if ($('quizDemoBtn')) {
+        $('quizDemoBtn').hidden = !DEMO.length;
+        $('quizDemoBtn').addEventListener('click', toggleDemo);
+    }
     document.querySelectorAll('#quizRounds [data-rounds]').forEach(function (b) {
         b.addEventListener('click', function () { pickRounds(Number(b.getAttribute('data-rounds'))); });
     });

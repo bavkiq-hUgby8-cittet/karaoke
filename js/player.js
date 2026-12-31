@@ -27,6 +27,7 @@
     var capWarned = false;
     var quizMode = false;
     var quizNow = null;
+    var boardPhotos = {};
     var quizState = { id: null, answered: false, choice: -1, seenAt: 0, timer: null, last: null };
     var participants = {};
     var lastQueue = null;
@@ -265,7 +266,7 @@
             }
             return;
         }
-        var data = grabFrame(video, 240, 0.72);
+        var data = grabFrame(video, 400, 0.72);
         if (!data) {
             showToast('Aguarde a câmera ligar', 'error');
             return;
@@ -1341,6 +1342,7 @@
         }
         card.hidden = false;
         quizState.last = q;
+        renderQuizBoard(q);
         var opts = document.getElementById('qOptions');
         var result = document.getElementById('qResult');
         var sing = document.getElementById('qSingBtn');
@@ -1352,6 +1354,8 @@
             document.getElementById('qTitle').textContent = '🏆 Quem conhece mais música?';
             hint.textContent = 'Veja o pódio na TV.';
             opts.replaceChildren();
+            quizState.id = null;
+            if (q.board) { showQuizEnd(q, opts, hint); result.hidden = true; sing.hidden = true; return; }
             (q.top || []).forEach(function (row, i) {
                 var d = document.createElement('div');
                 d.className = 'quiz-final';
@@ -1420,6 +1424,89 @@
         if (q.phase === 'reveal') showQuizReveal(q);
     }
 
+    // ---------- Placar da partida no celular ----------
+    // Vem pronto da TV (posição e pontos), então os dois mostram sempre a mesma conta.
+    function renderQuizBoard(q) {
+        var box = document.getElementById('qBoard');
+        var rows = (q && q.board) || [];
+        box.replaceChildren();
+        box.hidden = !rows.length;
+        if (!rows.length) return;
+        var me = rows.filter(function (r) { return r.id === player.id; })[0];
+        var head = document.createElement('div');
+        head.className = 'qb-me';
+        if (me && me.points > 0) {
+            var b = document.createElement('b');
+            b.textContent = me.place + 'º';
+            var t = document.createElement('span');
+            t.textContent = q.phase === 'end' ? 'Você terminou com ' + me.points + ' pontos' : 'Você está com ' + me.points + ' pontos';
+            head.append(b, t);
+        } else {
+            head.textContent = q.phase === 'end' ? 'Você não pontuou desta vez' : 'Você ainda não pontuou';
+        }
+        var title = document.createElement('h3');
+        title.textContent = q.phase === 'end' ? 'Placar final' : 'Placar da partida';
+        var list = document.createElement('ol');
+        rows.forEach(function (r) {
+            var li = document.createElement('li');
+            if (r.id === player.id) li.className = 'me';
+            var pos = document.createElement('b');
+            pos.textContent = r.points > 0 ? (['🥇', '🥈', '🥉'][r.place - 1] || r.place + 'º') : '–';
+            var av = document.createElement('span');
+            av.className = 'qb-av';
+            boardAvatar(av, r);
+            var nm = document.createElement('span');
+            nm.className = 'qb-name';
+            nm.textContent = r.name;
+            var pts = document.createElement('span');
+            pts.className = 'qb-pts';
+            pts.textContent = r.points;
+            li.append(pos, av, nm, pts);
+            list.appendChild(li);
+        });
+        box.append(head, title, list);
+    }
+
+    // Foto de quem está na sala, guardada neste celular enquanto a página estiver aberta.
+    function boardAvatar(node, r) {
+        var p = participants[r.id];
+        var src = U.safeDataImage((p && p.photo) || boardPhotos[r.id] || (r.id === player.id && player.photo) || '');
+        if (src) {
+            boardPhotos[r.id] = src;
+            var img = document.createElement('img');
+            img.src = src;
+            img.alt = '';
+            node.replaceChildren(img);
+        } else {
+            node.textContent = (Array.from(r.name || '?')[0] || '?').toUpperCase();
+        }
+    }
+
+    function showQuizEnd(q, opts, hint) {
+        var champs = (q.champs || []).map(function (id) {
+            return q.board.filter(function (r) { return r.id === id; })[0];
+        }).filter(Boolean);
+        var won = champs.some(function (c) { return c.id === player.id; });
+        document.getElementById('qTitle').textContent = !champs.length ? 'Ninguém pontuou desta vez'
+            : won ? (champs.length > 1 ? '🏆 Você empatou em primeiro!' : '🏆 Você ganhou!')
+            : champs.length > 1 ? '🏆 Empate no primeiro lugar!' : '🏆 ' + champs[0].name + ' ganhou!';
+        hint.textContent = champs.length ? 'A festa está na TV.' : 'Bora jogar de novo?';
+        champs.slice(0, 3).forEach(function (c) {
+            var card = document.createElement('div');
+            card.className = 'quiz-champ';
+            var av = document.createElement('div');
+            av.className = 'qc-av';
+            boardAvatar(av, c);
+            var nm = document.createElement('strong');
+            nm.textContent = c.name;
+            var sub = document.createElement('span');
+            sub.textContent = c.points + ' pontos · ' + c.hits + (c.hits === 1 ? ' acerto' : ' acertos');
+            card.append(av, nm, sub);
+            opts.appendChild(card);
+        });
+        if (won && navigator.vibrate) navigator.vibrate([120, 60, 120, 60, 240]);
+    }
+
     // Tela de entrada: a TV mostra o QR Code até alguém tocar em Iniciar.
     function showQuizWait() {
         clearInterval(quizState.timer);
@@ -1433,6 +1520,7 @@
         document.getElementById('qOptions').replaceChildren();
         document.getElementById('qResult').hidden = true;
         document.getElementById('qSingBtn').hidden = true;
+        renderQuizBoard(null);
         document.getElementById('quizCard').hidden = false;
     }
 
@@ -1489,6 +1577,13 @@
         var line = document.createElement('span');
         line.textContent = (q.title || '') + ' — ' + (q.artist || '');
         result.append(big, line);
+        if (mine && q.variant === 'quiz') {
+            var at = (q.winners || []).findIndex(function (w) { return w.id === player.id; }) + 1;
+            var fast = document.createElement('span');
+            fast.className = 'quiz-fast';
+            fast.textContent = at === 1 ? '⚡ A resposta mais rápida!' : '⚡ ' + at + 'ª resposta mais rápida';
+            result.appendChild(fast);
+        }
         document.getElementById('qTitle').textContent = mine ? '🎉 Mandou bem!' : '🎵 Era essa!';
         document.getElementById('qHint').textContent = 'A próxima música começa em instantes.';
         document.getElementById('qSingBtn').hidden = !q.title || player.inQueue;

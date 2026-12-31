@@ -1439,6 +1439,7 @@
         pauseVideo: function () { pauseVideo(); },
         fillAvatar: fillAvatar,
         confetti: function (ms) { confetti(document.getElementById('confetti'), ms); },
+        confettiOn: confetti,
         showToast: function (m, t) { showToast(m, t); },
         renderScores: function () { renderScores(lastScores); },
         emptyState: emptyState,
