@@ -202,6 +202,7 @@
             showToast('A TV vai sortear a música', 'success');
         });
         markPresent();
+        if (window.KaraokeNoite) window.KaraokeNoite.ligar({ ref: gameRef, player: player, participantes: function () { return participants; } });
     }
 
     function markPresent() {

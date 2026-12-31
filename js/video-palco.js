@@ -2,6 +2,7 @@
  * Filme de quem ganhou o Qual é a Música, em 3D: o troféu pula, estoura e a foto sai de dentro girando.
  * Cada quadro depende só do tempo t, então a prévia, a gravação e a imagem saem iguais.
  * Tudo é montado no próprio celular. Sem 3D no aparelho, usa o desenho em camadas (montar2d).
+ * O vídeo do Karaokê usa o mesmo filme, com cenas a mais: cada música cantada e as fotos que tiraram nela (o.cenas).
  */
 window.VideoPalco = (function () {
     'use strict';
@@ -13,18 +14,48 @@ window.VideoPalco = (function () {
     const quica = (q) => { q = lim(q); const n = 7.5625, d = 2.75; if (q < 1 / d) return n * q * q; if (q < 2 / d) return n * (q -= 1.5 / d) * q + .75; if (q < 2.5 / d) return n * (q -= 2.25 / d) * q + .9375; return n * (q -= 2.625 / d) * q + .984375; };
     const sorte = (i, k = 1) => { const v = Math.sin(i * 127.1 + k * 311.7) * 43758.5453; return v - Math.floor(v); };
     const folha = (l, a) => { const c = document.createElement('canvas'); c.width = l; c.height = a; return [c, c.getContext('2d')]; };
+    const FUNDOS = [['#7c3aed', '#25096b'], ['#0fa3c4', '#0b2f6b'], ['#ff8a00', '#8f1d3f'], ['#e0246f', '#5b0b4a']];
     const CORES = ['#ff2e88', '#22c5e8', '#ffc83d', '#2df5b0', '#8b5cf6', '#ff8a00', '#fff6df'];
 
     /** Tempos do filme, iguais nos dois desenhos. */
     function roteiro(o) {
         const F = { abre: 0, foto: 2.6 }, paginas = [];
         let t = 2.6 + 3.7;
-        const n = Math.min(o.musicas.length, 10), cada = Math.ceil(n / Math.ceil(n / 5) || 1); // 7 músicas viram 4 e 3, não 5 e 2
+        const fixo = t + 3.4 + (o.podio.length > 1 ? 4.2 : 0);
+        F.cenas = album(o.cenas || [], fixo).map((c) => { const ini = t; t += .45; const telas = c.telas.map((fotos) => { const a = t; t += parada(fotos.length); return { ini: a, fim: t, fotos }; }); return { ini, fim: t, musica: c.musica, telas }; });
+        const n = Math.min(o.musicas.length, o.cenas ? 20 : 10), cada = Math.ceil(n / Math.ceil(n / 5) || 1); // 7 músicas viram 4 e 3, não 5 e 2
         for (let i = 0; i < n; i += cada) paginas.push(o.musicas.slice(i, Math.min(n, i + cada)));
         F.paginas = paginas.map((p) => { const ini = t; t += 2 + p.length * .34; return ini; });
         if (o.podio.length > 1) { F.podio = t; t += 4.2; }
         F.fim = t; t += 3.4;
         return { F, paginas, total: t };
+    }
+    /** Quanto tempo a tela com n fotos fica parada. */
+    const parada = (n) => (n < 2 ? 2 : n < 5 ? 1.7 + n * .32 : 2.2 + n * .17);
+    /** Todas as fotos entram. Com poucas, uma por tela; com muitas, até nove juntas, para o filme não passar de uns 45 segundos. */
+    function album(cenas, fixo) {
+        let feito = [];
+        for (const max of [1, 2, 4, 6, 9]) {
+            feito = cenas.map((c) => { const n = c.fotos.length, k = Math.ceil(n / max), telas = []; for (let i = 0, a = 0; i < k; i++) { const b = Math.round((i + 1) * n / k); telas.push(c.fotos.slice(a, b)); a = b; } return { musica: c, telas }; });
+            if (fixo + feito.reduce((s, c) => s + .45 + c.telas.reduce((x, f) => x + parada(f.length), 0), 0) <= 45) break;
+        }
+        return feito;
+    }
+    /** Lugar de cada foto na tela: { x, y, w, h, giro }, centro em 0. A foto aparece inteira, sempre quadrada. */
+    const LINHAS = [[], [1], [1, 1], [1, 2], [2, 2], [2, 1, 2], [2, 2, 2], [2, 3, 2], [3, 2, 3], [3, 3, 3]];
+    function vagas(n, larg, alt) {
+        const ls = LINHAS[n], pe = n < 5 ? .2 : .06, folga = .06, w = Math.min(larg / Math.max(...ls) - folga, (alt / ls.length - folga) / (1 + pe)), h = w * (1 + pe), out = [];
+        ls.forEach((k, i) => { for (let j = 0; j < k; j++) out.push({ x: (j - (k - 1) / 2) * (w + folga) + (n === 2 ? (i ? 1 : -1) * Math.min(.5, (larg - w) / 2) : 0), y: ((ls.length - 1) / 2 - i) * (h + folga), w, h, giro: (sorte(out.length, n) - .5) * (n < 3 ? .1 : .05) }); });
+        return out;
+    }
+    /** Foto com moldura branca. Embaixo, quem tirou. */
+    function moldura(f, v, larg) {
+        const alt = Math.round(larg * v.h / v.w), [c, x] = folha(larg, alt), m = larg * .045, l = larg - m * 2;
+        x.fillStyle = '#fffdf8'; x.beginPath(); if (x.roundRect) x.roundRect(0, 0, larg, alt, larg * .04); else x.rect(0, 0, larg, alt); x.fill();
+        const w = f.img.naturalWidth || f.img.width, h = f.img.naturalHeight || f.img.height, e = Math.min(l / w, l / h);
+        x.fillStyle = '#1c0750'; x.fillRect(m, m, l, l); x.imageSmoothingQuality = 'high'; x.drawImage(f.img, m + (l - w * e) / 2, m + (l - h * e) / 2, w * e, h * e);
+        if (f.de && alt - larg > larg * .1) { x.fillStyle = '#5b1aa8'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = `400 ${larg * .085}px ${FONTE}`; x.fillText(cortar(x, `📸 ${f.de}`, l), larg / 2, (alt + l + m) / 2); }
+        return c;
     }
     /** Nome curto do pódio: "Maria Fernanda" vira "Maria", mas "Tio Zeca" fica inteiro. */
     const curto = (n) => { const p = String(n).split(/\s+/); return p[1] && Array.from(p[0]).length <= 3 ? `${p[0]} ${p[1]}` : p[0]; };
@@ -46,7 +77,9 @@ window.VideoPalco = (function () {
         nomes: o.campeoes.map((p) => p.nome).join(' e '),
         pontos: `${o.campeoes[0].pontos} pontos`,
         lugar: o.campeoes.length > 1 ? 'Empate em primeiro!' : 'Primeiro lugar!',
-        acertos: o.campeoes.length > 1 ? 'Músicas que acertaram' : `Acertou ${o.campeoes[0].acertos} de ${o.rodadas} músicas`
+        acertos: o.rotulo || (o.campeoes.length > 1 ? 'Músicas que acertaram' : `Acertou ${o.campeoes[0].acertos} de ${o.rodadas} músicas`),
+        jogo: o.jogo || 'Qual é a Música?',
+        convite: o.convite || 'Na próxima, quero ver você!'
     });
 
     /* ================= 3D ================= */
@@ -138,10 +171,10 @@ window.VideoPalco = (function () {
         const sol = new THREE.DirectionalLight('#fff3dc', .75); sol.position.set(-3, 5, 6); cena.add(sol);
         const contra = new THREE.PointLight('#ffb35c', 0, 9); contra.position.set(0, .2, 1.4); cena.add(contra);
         const { F, paginas, total } = roteiro(o), T = frases(o), boom = F.foto - .75;
-        const depois = F.paginas[0] ?? F.podio ?? F.fim;
+        const lista1 = F.paginas[0] ?? F.podio ?? F.fim, depois = F.cenas.length ? F.cenas[0].ini : lista1;
 
         // fundos: um círculo de cor cresce a cada cena, com raios girando
-        const lista = [['#6d28d9', '#1c0750', 0], ['#ff2e88', '#6b0c4d', F.foto - .35], ...F.paginas.map((t, i) => (i ? ['#0fa3c4', '#0b2f6b', t] : ['#7c3aed', '#25096b', t]))];
+        const lista = [['#6d28d9', '#1c0750', 0], ['#ff2e88', '#6b0c4d', F.foto - .35], ...F.cenas.map((c, i) => [...FUNDOS[i % 4], c.ini]), ...F.paginas.map((t, i) => (i ? ['#0fa3c4', '#0b2f6b', t] : ['#7c3aed', '#25096b', t]))];
         if (F.podio) lista.push(['#ff8a00', '#8f1d3f', F.podio]);
         lista.push(['#6d28d9', '#160440', F.fim]);
         const discos = lista.map(([a, b, ini], i) => {
@@ -163,11 +196,22 @@ window.VideoPalco = (function () {
 
         const textos = [], texto = (ini, fim, y, g, giro = 0) => { g.d = { ini, fim, y, giro }; cena.add(g); textos.push(g); };
         texto(.45, F.foto - .15, 2.05, letras('Quem ganhou o', { alt: .4, larg: 2.1, linhas: 1 }));
-        texto(.8, F.foto - .15, 1.45, letras('Qual é a Música?', { cor: '#ffc83d', larg: 2.2, alt: .5, linhas: 1 }));
+        texto(.8, F.foto - .15, 1.45, letras(T.jogo, { cor: '#ffc83d', larg: 2.2, alt: .5, linhas: 1 }));
         texto(F.foto + .75, depois - .1, -1.12, letras(T.nomes, { cor: '#ffc83d', lado: '#6b0c3d', larg: 2.2, alt: .58, linhas: 2, camadas: 13 }), -.04);
         texto(F.foto + 1.2, depois - .1, -1.68, letras(T.lugar, { lado: '#6b0c3d', larg: 2.1, alt: .36, linhas: 1, camadas: 7 }));
         texto(F.foto + 1.5, depois - .1, -2.03, letras(T.pontos, { lado: '#6b0c3d', larg: 1.7, alt: .34, linhas: 1, camadas: 7 }));
         const pal = [['#ff2e88', '#fff'], ['#ffc83d', '#2a0a4d'], ['#22c5e8', '#05263a'], ['#fff6df', '#3b0f78'], ['#2df5b0', '#05332a']], placas = [];
+        // Karaokê: a música em cima e, embaixo, as fotos que tiraram durante ela
+        const quadros = [];
+        F.cenas.forEach((c, k) => {
+            const b = plaquinha(c.musica, ...pal[(k * 2 + 1) % 5]); b.d = { ini: c.ini + .1, fim: c.fim - .1, y: 1.3, i: k }; cena.add(b); placas.push(b);
+            c.telas.forEach((s) => vagas(s.fotos.length, 2.52, 3.16).forEach((v, i) => {
+                const g = new THREE.Group(), mapa = textura(moldura(s.fotos[i], v, v.w > 1.4 ? 560 : v.w > 1.15 ? 400 : 288));
+                g.add(malha(chapa(retangulo(v.w - .02, v.h - .02, .05), .05, .012), lustro('#f3ecff'), 0, 0, -.065));
+                const f = malha(new THREE.PlaneGeometry(v.w, v.h), new THREE.MeshBasicMaterial({ map: mapa, transparent: true, depthWrite: false }), 0, 0, .006); f.renderOrder = 6; g.add(f);
+                g.d = { ...v, y: v.y - .74, ini: s.ini + i * .09, fim: s.fim, i }; cena.add(g); quadros.push(g); if (R.initTexture) R.initTexture(mapa);
+            }));
+        });
         paginas.forEach((p, k) => {
             const ini = F.paginas[k], fim = F.paginas[k + 1] ?? F.podio ?? F.fim;
             texto(ini + .2, fim - .1, .3, letras(k ? 'E mais estas' : T.acertos, { larg: 2.2, alt: .42, linhas: 1, camadas: 8 }));
@@ -188,15 +232,16 @@ window.VideoPalco = (function () {
                 g.d = { ini: F.podio + [1.15, .75, .35][i], x, h }; cena.add(g); degraus.push(g);
             });
         }
-        texto(F.fim + .3, total + 9, 1.9, letras('Qual é a Música?', { cor: '#ffc83d', larg: 2.2, alt: .52, linhas: 1, camadas: 12 }));
-        texto(F.fim + .8, total + 9, -1.5, letras('Na próxima, quero ver você!', { larg: 2.1, alt: .33, linhas: 2, camadas: 8 }));
+        texto(F.fim + .3, total + 9, 1.9, letras(T.jogo, { cor: '#ffc83d', larg: 2.2, alt: .52, linhas: 1, camadas: 12 }));
+        texto(F.fim + .8, total + 9, -1.5, letras(T.convite, { larg: 2.1, alt: .33, linhas: 2, camadas: 8 }));
         if (o.data) texto(F.fim + 1.2, total + 9, -2.05, letras(o.data, { larg: 1.9, alt: .22, linhas: 1, camadas: 4 }));
 
         // medalha: [tempo, x, y, z, giroX, giroY, giroZ, tamanho]
         const P2 = Math.PI * 2, alto = [0, 1.55, 0, 0, P2 * 2, 0, .62], cheio = [0, .52, .4, 0, P2 * 2, 0, 1.02];
         const chave = [[boom, 0, -.5, -.1, -1, 0, 0, .1], [F.foto + .6, ...cheio]];
         chave.push([depois - .15, ...cheio]);
-        if (F.paginas.length) { chave.push([depois + .5, ...alto]); const s = F.podio ?? F.fim; chave.push([s - .1, ...alto], [s + .45, 0, 3.6, -1, 0, P2 * 3, 0, .3]); } else chave.push([depois + .45, 0, 3.6, -1, 0, P2 * 3, 0, .3]);
+        if (F.cenas.length) { const topo = [0, 2.08, 0, 0, P2 * 2, 0, .36]; chave.push([depois + .5, ...topo], [lista1 - .1, ...topo]); }
+        if (F.paginas.length) { chave.push([lista1 + .5, ...alto]); const s = F.podio ?? F.fim; chave.push([s - .1, ...alto], [s + .45, 0, 3.6, -1, 0, P2 * 3, 0, .3]); } else chave.push([lista1 + .45, 0, 3.6, -1, 0, P2 * 3, 0, .3]);
         const pose = (t) => { if (t <= chave[0][0]) return chave[0].slice(1); for (let i = 1; i < chave.length; i++) if (t < chave[i][0]) { const a = chave[i - 1], b = chave[i], q0 = (t - a[0]) / (b[0] - a[0]), q = i === 1 ? 1 - (1 - q0) ** 3 : suave(q0); return a.slice(1).map((v, k) => v + (b[k + 1] - v) * q); } return chave[chave.length - 1].slice(1); };
 
         function pintar(t) {
@@ -211,7 +256,7 @@ window.VideoPalco = (function () {
                 D.position.set(x, y, z); D.rotation.set(t * 3 + i, t * 2.1 + i * 2, i); D.updateMatrix(); conf.setMatrixAt(i, D.matrix);
             }
             conf.instanceMatrix.needsUpdate = true;
-            solto.forEach((m) => { const e = m.d, q = pulo((t - .15 - e.i * .09) * 1.6); m.position.set(e.x * (1 + (1 - q) * 1.6), e.y + Math.sin(t * .9 + e.i * 1.7) * .13, e.z); m.rotation.set(Math.sin(t * .7 + e.i) * .3, Math.sin(t * .8 + e.i) * .8, Math.sin(t * .5 + e.i * 2) * .3); m.scale.setScalar(Math.max(.001, q)); });
+            solto.forEach((m) => { const e = m.d, q = pulo((t - .15 - e.i * .09) * 1.6); m.position.set(e.x * (1 + (1 - q) * 1.6), e.y + Math.sin(t * .9 + e.i * 1.7) * .13, e.z); m.rotation.set(Math.sin(t * .7 + e.i) * .3, Math.sin(t * .8 + e.i) * .8, Math.sin(t * .5 + e.i * 2) * .3); m.scale.setScalar(Math.max(.001, e.z > 1 && F.cenas.length ? q * (1 - suave((t - depois) * 3) + suave((t - lista1) * 3)) : q)); });
 
             // troféu: entra quicando, segura o riso, estoura e desce; volta feliz no final
             const volta = t >= F.fim - .05, tl = volta ? t - F.fim : t, entra = quica(tl / .85), sai = !volta && t > F.foto + .05 ? suave((t - F.foto - .05) / .6) : 0;
@@ -230,6 +275,7 @@ window.VideoPalco = (function () {
             degraus.forEach((g, i) => { const q = pulo((t - g.d.ini) * 1.7), s = 1 - suave((t - F.fim + .12) * 7); g.visible = t > g.d.ini && s > .01; g.position.set(g.d.x, -2.45 - (1 - q) * 2.6, .3); g.scale.setScalar(Math.max(.001, s)); g.med.rotation.y = (1 - lim((t - g.d.ini) / .9)) ** 2 * Math.PI * 4 + Math.sin(t * 1.2 + i) * .25; });
             textos.forEach((g) => { const e = g.d, q = pulo((t - e.ini) * 2.3), s = 1 - suave((t - e.fim + .12) * 7); g.visible = t > e.ini && s > .01; g.position.set(0, e.y, 1 + (1 - lim((t - e.ini) * 3)) * 2.2); g.rotation.set((1 - q) * -.9, Math.sin(t * 1.4) * .11, e.giro + (1 - q) * .2); g.scale.setScalar(Math.max(.001, q * s)); });
             placas.forEach((g) => { const e = g.d, q = quica((t - e.ini) / .7), s = 1 - suave((t - e.fim + .12) * 7); g.visible = t > e.ini && s > .01; g.position.set((e.i % 2 ? .04 : -.04), e.y + (1 - q) * 3.4, .75); g.rotation.set(0, Math.sin(t * 1.3 + e.i * .5) * .12, (1 - q) * (e.i % 2 ? .6 : -.6) + (e.i % 2 ? .015 : -.015)); g.scale.setScalar(Math.max(.001, s)); });
+            quadros.forEach((g) => { const e = g.d, q = pulo((t - e.ini) * 2), s = 1 - suave((t - e.fim + .16) * 7); g.visible = t > e.ini && s > .01; g.position.set(e.x + (1 - q) * (e.i % 2 ? 2.4 : -2.4), e.y - (1 - q) * 1.6 + Math.sin(t * 1.2 + e.i) * .012, .95); g.rotation.set(0, Math.sin(t * 1.1 + e.i * .7) * .07, e.giro + (1 - q) * (e.i % 2 ? .9 : -.9)); g.scale.setScalar(Math.max(.001, q * s)); });
             R.render(cena, cam);
         }
         return { tela: R.domElement, total, boom, pintar, melhor: F.foto + 2.6 };
@@ -244,11 +290,19 @@ window.VideoPalco = (function () {
         const confete = (t) => { for (let i = 0; i < 70; i++) { const y = (sorte(i) * 1360 + t * (150 + sorte(i, 2) * 170)) % 1360 - 40; x.save(); x.translate(sorte(i, 3) * L + Math.sin(t * 2 + i) * 26, y); x.rotate(t * 3 + i); x.scale(1, Math.cos(t * 5 + i)); x.fillStyle = CORES[i % CORES.length]; x.fillRect(-9, -6, 18, 12); x.restore(); } };
         const emoji = (e, y, tam, q, t) => { if (q <= 0) return; x.save(); x.translate(L / 2, y - Math.abs(Math.sin(t * 5)) * 18); x.rotate(Math.sin(t * 5) * .06); x.scale(pulo(q), pulo(q)); x.font = `${tam}px serif`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = '#fff'; x.fillText(e, 0, 0); x.restore(); };
         const pal = ['#ff2e88', '#ffc83d', '#22c5e8', '#fff6df', '#2df5b0'];
+        const albuns = F.cenas.map((c) => c.telas.map((s) => vagas(s.fotos.length, 640, 860).map((v, i) => ({ ...v, im: moldura(s.fotos[i], v, Math.round(v.w)) }))));
         function pintar(t) {
             x.globalAlpha = 1;
-            if (t < F.foto - .4) { fundo('#6d28d9', '#1c0750', t); emoji('🏆', 760, 360, t * 2, t); escreve('Quem ganhou o', 300, 76, '#fff', (t - .4) * 2); escreve('Qual é a Música?', 400, 96, '#ffc83d', (t - .8) * 2); return; }
-            const depois = F.paginas[0] ?? F.podio ?? F.fim;
+            if (t < F.foto - .4) { fundo('#6d28d9', '#1c0750', t); emoji('🏆', 760, 360, t * 2, t); escreve('Quem ganhou o', 300, 76, '#fff', (t - .4) * 2); escreve(T.jogo, 400, 96, '#ffc83d', (t - .8) * 2); return; }
+            const lista1 = F.paginas[0] ?? F.podio ?? F.fim, depois = F.cenas.length ? F.cenas[0].ini : lista1;
             if (t < depois) { const u = t - F.foto + .4; fundo('#ff2e88', '#6b0c4d', t); confete(t); roda(cara, L / 2, 520, 250, u * 1.4); emoji('👑', 215, 150, (u - .8) * 2, 0); escreve(T.nomes, 890, 108, '#ffc83d', (u - .9) * 2); escreve(T.lugar, 1000, 62, '#fff', (u - 1.3) * 2); escreve(T.pontos, 1080, 56, '#fff', (u - 1.6) * 2); return; }
+            const n = F.cenas.findIndex((c) => t < c.fim);
+            if (n >= 0) {
+                const c = F.cenas[n], u = t - c.ini, s = c.telas.findIndex((f) => t < f.fim), tela = c.telas[Math.max(0, s)]; fundo(...FUNDOS[n % 4], t); confete(t); roda(cara, L / 2, 120, 84, 1);
+                escreve(c.musica.t, 262, 64, '#ffc83d', u * 2.2); if (c.musica.a) escreve(c.musica.a, 326, 34, '#fff', (u - .15) * 2.2);
+                albuns[n][Math.max(0, s)].forEach((v, i) => { const q = pulo((t - tela.ini - i * .09) * 2) * (1 - suave((t - tela.fim + .16) * 7)); if (t < tela.ini + i * .09 || q <= .01) return; x.save(); x.translate(L / 2 + v.x, 805 - v.y); x.rotate(v.giro); x.scale(q, q); x.drawImage(v.im, -v.w / 2, -v.h / 2, v.w, v.h); x.restore(); });
+                return;
+            }
             const k = F.paginas.reduce((a, ini, i) => (t >= ini ? i : a), -1);
             if (k >= 0 && t < (F.paginas[k + 1] ?? F.podio ?? F.fim)) {
                 const u = t - F.paginas[k]; fundo('#7c3aed', '#25096b', t); roda(cara, L / 2, 240, 150, 1); escreve(k ? 'E mais estas' : T.acertos, 480, 66, '#fff', u * 2);
@@ -256,7 +310,7 @@ window.VideoPalco = (function () {
                 confete(t); return;
             }
             if (F.podio && t < F.fim) { const u = t - F.podio; fundo('#ff8a00', '#8f1d3f', t); escreve('O pódio', 200, 110, '#ffc83d', u * 2); [[360, 480, 115], [135, 330, 85], [585, 250, 85]].forEach(([cx, h0, r], i) => { const p = o.podio[i]; if (!p) return; const h = p.lugar === 1 ? 480 : h0; const q = pulo((u - [1.1, .7, .3][i]) * 1.6), y = A - h * Math.max(0, q); if (q <= 0) return; x.fillStyle = ['#ffbe2e', '#dfe3f5', '#e08e4d'][p.lugar - 1] || '#e08e4d'; x.fillRect(cx - 105, y, 210, h + 40); x.fillStyle = '#2a0a4d'; x.textAlign = 'center'; x.font = `400 70px ${FONTE}`; x.fillText(`${p.lugar}º`, cx, y + 60); x.font = `400 38px ${FONTE}`; x.fillText(p.pontos, cx, y + 120); x.fillStyle = '#fff'; x.fillText(cortar(x, curto(p.nome), 205), cx, y - 22); roda(caras[i], cx, y - 62 - r * 1.1, r, 1); }); confete(t); return; }
-            const u = t - F.fim; fundo('#6d28d9', '#160440', t); emoji('🏆', 640, 340, u * 2, t); escreve('Qual é a Música?', 300, 96, '#ffc83d', (u - .3) * 2); escreve('Na próxima, quero ver você!', 960, 60, '#fff', (u - .8) * 2); if (o.data) escreve(o.data, 1070, 40, '#fff', (u - 1.2) * 2); confete(t);
+            const u = t - F.fim; fundo('#6d28d9', '#160440', t); emoji('🏆', 640, 340, u * 2, t); escreve(T.jogo, 300, 96, '#ffc83d', (u - .3) * 2); escreve(T.convite, 960, 60, '#fff', (u - .8) * 2); if (o.data) escreve(o.data, 1070, 40, '#fff', (u - 1.2) * 2); confete(t);
         }
         return { tela, total, boom: F.foto - .4, pintar, melhor: F.foto + 2.6 };
     }

@@ -70,6 +70,17 @@ O site não usa o microfone do celular. O microfone de verdade continua na caixa
 
 ---
 
+## Vídeo de quem ganhar
+
+Quem está em primeiro no placar vê no celular o botão **Fazer o meu vídeo**: as músicas que cantou, com as fotos que a turma tirou em cada uma.
+
+- As fotos continuam saindo do banco quando a música acaba. A TV guarda uma cópia nela mesma até o **Reset** ou por 20 horas.
+- O celular de quem está em primeiro recebe só as suas. No caminho elas passam cifradas pelo banco e são apagadas ao chegar.
+- O vídeo é feito no próprio celular, com esta página aberta, e só sai dele quando a pessoa tocar em **Compartilhar**.
+- Deixe a mesma TV aberta durante a noite. Antes do **Reset**, espere o botão aparecer no celular de quem ganhou.
+
+---
+
 ## Sala de ensaio
 
 Abra a TV com `index.html?sala=ensaio`. O QR Code já leva o celular para a mesma sala. Serve para testar sem mexer na fila e no placar da festa. Sem `sala` na URL, todo mundo cai na sala principal.

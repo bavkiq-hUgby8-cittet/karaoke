@@ -1,5 +1,5 @@
 /**
- * Vídeo de quem ganhou o Qual é a Música, para Stories e WhatsApp.
+ * Vídeo de quem ganhou o Qual é a Música ou o Karaokê, para Stories e WhatsApp.
  * É feito no próprio celular, só quando a pessoa pede: nada é enviado nem guardado em lugar nenhum.
  * A trilha é uma melodia do próprio jogo, criada aqui. As músicas da partida aparecem só pelo nome,
  * porque o Deezer não deixa guardar o áudio dos trechos.
@@ -8,7 +8,7 @@ window.VideoCampeao = (function () {
     'use strict';
     const lim = (q) => Math.max(0, Math.min(1, q));
     const TIPOS = ['video/mp4;codecs=avc1.42E01E,mp4a.40.2', 'video/mp4;codecs=avc1,mp4a.40.2', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'];
-    let janela = null, palco = null, quadro = 0, inicio = 0, ultimo = 0, gravando = null, pronto = null, versao = 0, ctx = null, url = null, repetiu = false, foco = null;
+    let janela = null, palco = null, quadro = 0, inicio = 0, ultimo = 0, gravando = null, pronto = null, versao = 0, arquivo = 'qual-e-a-musica', megas = 0, acesa = null, ctx = null, url = null, repetiu = false, foco = null;
 
     const imagem = (src) => new Promise((ok) => { if (!src) { ok(null); return; } const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = src; });
     const script = (src) => new Promise((ok, erro) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => { s.remove(); erro(new Error(src)); }; document.head.append(s); });
@@ -17,7 +17,7 @@ window.VideoCampeao = (function () {
     function trazer() {
         pecas = pecas || (async () => {
             if (!window.THREE) await script('vendor/three.min.js?v=128').catch((e) => console.warn(e));
-            if (!window.VideoPalco) await script('js/video-palco.js?v=20261231c');
+            if (!window.VideoPalco) await script('js/video-palco.js?v=20261231k');
         })().catch((e) => { pecas = null; throw e; });
         return pecas;
     }
@@ -63,6 +63,7 @@ window.VideoCampeao = (function () {
     }
     async function gravar(semSom) {
         const minha = ++versao;
+        manterAcesa();
         if (gravando) gravando(true);
         pronto = null; mostrarPalco(); estado('fazendo');
         const tipo = window.MediaRecorder && palco.tela.captureStream && TIPOS.find((t) => MediaRecorder.isTypeSupported(t));
@@ -75,7 +76,7 @@ window.VideoCampeao = (function () {
             if (ctx.state === 'running') { const saida = ctx.createMediaStreamDestination(); fonte = ctx.createBufferSource(); fonte.buffer = buf; fonte.connect(saida); fluxo.addTrack(saida.stream.getAudioTracks()[0]); }
         } catch (e) { console.warn(e); fonte = null; }
         if (minha !== versao) return;
-        const rec = new MediaRecorder(fluxo, { mimeType: tipo, videoBitsPerSecond: 6e6, audioBitsPerSecond: 128000 }), partes = [];
+        const rec = new MediaRecorder(fluxo, { mimeType: tipo, videoBitsPerSecond: Math.round(megas ? Math.max(1.5e6, Math.min(6e6, megas * 8e6 / palco.total - 128000)) : 6e6), audioBitsPerSecond: 128000 }), partes = [];
         rec.ondataavailable = (e) => { if (e.data.size) partes.push(e.data); };
         const fim = new Promise((ok) => { rec.onstop = ok; });
         let parado = false, cancelado = false;
@@ -90,14 +91,18 @@ window.VideoCampeao = (function () {
         if (minha !== versao || !janela) return;
         inicio = performance.now();
         if (cancelado || !partes.length) { estado('refazer'); return; }
-        const mp4 = tipo.includes('mp4'), mime = mp4 ? 'video/mp4' : 'video/webm', arq = new File([new Blob(partes, { type: mime })], `qual-e-a-musica.${mp4 ? 'mp4' : 'webm'}`, { type: mime });
+        const mp4 = tipo.includes('mp4'), mime = mp4 ? 'video/mp4' : 'video/webm', arq = new File([new Blob(partes, { type: mime })], `${arquivo}.${mp4 ? 'mp4' : 'webm'}`, { type: mime });
         const durou = await duracao(arq);
         if (minha !== versao || !janela) return;
         if (durou && durou < palco.total * .85) { if (!repetiu) { repetiu = true; return gravar(true); } await fotografar('Seu celular não deu conta do vídeo, então fiz uma imagem.'); return; }
         pronto = arq; mostrarVideo(); estado('pronto');
     }
+    /** A gravação leva o tempo do vídeo: sem isto, o celular apaga a tela sozinho no meio. Nem todo aparelho deixa. */
+    function manterAcesa() {
+        if (!acesa && navigator.wakeLock) navigator.wakeLock.request('screen').then((l) => { if (!janela) { l.release(); return; } acesa = l; l.addEventListener('release', () => { if (acesa === l) acesa = null; }); }).catch(() => {});
+    }
     const duracao = (f) => new Promise((ok) => { const v = document.createElement('video'), u = URL.createObjectURL(f), fim = (n) => { URL.revokeObjectURL(u); ok(n); }; v.preload = 'metadata'; v.muted = true; v.onloadedmetadata = () => fim(Number.isFinite(v.duration) ? v.duration : 0); v.onerror = () => fim(0); setTimeout(() => fim(0), 4000); v.src = u; });
-    const congelar = () => new Promise((ok) => { palco.pintar(palco.melhor); palco.tela.toBlob((b) => ok(b && new File([b], 'qual-e-a-musica.jpg', { type: 'image/jpeg' })), 'image/jpeg', .93); });
+    const congelar = () => new Promise((ok) => { palco.pintar(palco.melhor); palco.tela.toBlob((b) => ok(b && new File([b], `${arquivo}.jpg`, { type: 'image/jpeg' })), 'image/jpeg', .93); });
     async function fotografar(motivo) { pronto = await congelar(); estado(pronto ? 'pronto' : 'refazer'); if (pronto && motivo) aviso(motivo); }
 
     /* ---------- janela ---------- */
@@ -121,7 +126,7 @@ window.VideoCampeao = (function () {
         try { await navigator.share({ files: [f] }); } catch (e) { if (e.name !== 'AbortError') { salvar(f); aviso('O celular não abriu o compartilhar. Salvei nos downloads.'); } }
     }
     function fechar() {
-        versao += 1; if (gravando) { gravando(true); gravando = null; }
+        versao += 1; if (acesa) { acesa.release().catch(() => {}); acesa = null; } if (gravando) { gravando(true); gravando = null; }
         cancelAnimationFrame(quadro); quadro = 0; if (url) { URL.revokeObjectURL(url); url = null; }
         pronto = null; palco = null; if (janela) janela.remove(); janela = null;
         document.removeEventListener('keydown', tecla); if (foco && foco.focus) foco.focus(); foco = null;
@@ -131,6 +136,8 @@ window.VideoCampeao = (function () {
     /**
      * Abre a janela e já começa a gravar. Chame direto do toque, para o som ser liberado.
      * d = { campeoes:[{nome,pontos,acertos,foto}], podio:[{nome,pontos,lugar,foto}], musicas:[{t,a}], rodadas, data }
+     * No Karaokê vem também cenas:[{t,a,fotos:[{foto,de}]}], os textos (jogo, rotulo, convite), o nome do arquivo e o peso máximo em megas.
+     * d pode ser uma função que busca tudo isso: ela recebe quem mostra o aviso na tela.
      */
     async function abrir(d) {
         fechar(); foco = document.activeElement; repetiu = false;
@@ -144,10 +151,16 @@ window.VideoCampeao = (function () {
         $('.vc-imagem').addEventListener('click', async () => { const f = await congelar(); if (f) mandar(f); });
         const esta = janela, tentar = () => gravar(false).catch((e) => { console.error(e); gravando = null; if (janela === esta) estado('refazer'); });
         try {
+            if (typeof d === 'function') d = await d((t) => { if (janela === esta) $('.vc-previa').firstChild.textContent = t; });
+            if (janela !== esta) return;
+            arquivo = d.arquivo || 'qual-e-a-musica'; megas = d.megas || 0;
             const pessoas = async (l) => Promise.all(l.map(async (p) => ({ ...p, img: await imagem(p.foto) })));
             const [campeoes, podio] = await Promise.all([pessoas(d.campeoes), pessoas(d.podio), trazer(), Promise.race([Promise.all(["400 40px 'Lilita One'", "800 40px 'Outfit'"].map((f) => document.fonts && document.fonts.load ? document.fonts.load(f).catch(() => {}) : 0)), new Promise((ok) => setTimeout(ok, 3000))])]);
             if (janela !== esta) return;
-            palco = window.VideoPalco.montar({ ...d, campeoes, podio });
+            const cenas = d.cenas && (await Promise.all(d.cenas.map(async (c) => ({ ...c, fotos: (await pessoas(c.fotos)).filter((f) => f.img) }))));
+            if (janela !== esta) return;
+            const vazias = cenas ? cenas.filter((c) => !c.fotos.length) : [];
+            palco = window.VideoPalco.montar({ ...d, campeoes, podio, ...(cenas && { cenas: cenas.filter((c) => c.fotos.length), musicas: [...d.musicas, ...vazias] }) });
             inicio = performance.now(); mostrarPalco();
             await tentar();
         } catch (e) {

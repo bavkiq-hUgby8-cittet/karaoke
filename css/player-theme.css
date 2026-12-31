@@ -217,3 +217,9 @@ body.quiz-mode .dock { display: none; }
 .vc-miudos[hidden], .vc-miudos button[hidden] { display: none; }
 .vc-miudos button { min-height: 44px; padding: 0 18px; border: 2px solid rgba(255, 255, 255, 0.35); border-radius: 999px; background: none; color: #fff; font: inherit; font-weight: 700; }
 .vc-fechar { position: absolute; top: max(10px, env(safe-area-inset-top)); right: 12px; z-index: 1; width: 46px; height: 46px; border: 0; border-radius: 50%; background: rgba(0, 0, 0, 0.6); color: #fff; font-size: 1.2em; }
+
+/* Vídeo das músicas de quem está em primeiro no Karaokê */
+.clipe-card { text-align: center; box-shadow: 0 0 0 2px var(--gold), 0 0 30px rgba(255, 200, 61, 0.28); }
+.clipe-card p { margin: 0; font-weight: 700; }
+.clipe-card .btn-video { margin-top: 12px; }
+body.quiz-mode .clipe-card { display: none; }
