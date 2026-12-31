@@ -1,7 +1,0 @@
-<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="robots" content="noindex"><title>Reconferir</title></head><body><p id="s">...</p><pre id="o"></pre>
-<script src="../js/musicas.js?v=20261225a"></script><script>
-const A=KARAOKE_MUSICAS,KS=[5,32,41,54,63,67,79,80,78,75,84,189,190,195,214,213,223,226,236,244,245,256,266,275,285,281,280,292,304,308,312,316,320,325,326,330,332,333,352,353,355,356,358,372,377,387,381,386,389,390];
-let n=0;const api=u=>new Promise(r=>{const cb='q'+(++n),s=document.createElement('script');window[cb]=d=>{s.remove();r(d)};s.onerror=()=>r(null);setTimeout(()=>r(null),9000);s.src='https://api.deezer.com/'+u+'?output=jsonp&callback='+cb;document.head.append(s)});
-const toca=u=>new Promise(r=>{const a=new Audio(),t=setTimeout(()=>r('TEMPO'),12000);a.preload='auto';a.oncanplaythrough=()=>{clearTimeout(t);r(Math.round(a.duration))};a.onerror=()=>{clearTimeout(t);r('ERRO'+a.error.code)};a.src=u});
-(async()=>{const L=[];let i=0;await Promise.all([0,1,2,3].map(async()=>{while(i<KS.length){const k=KS[i++],s=A[k],r=[];for(const c of ['i','o'])if(s[c]){const d=await api('track/'+s[c]);r.push(c+'='+(d&&d.preview?await toca(d.preview):'SEM'))}L.push(k+' '+s.t+': '+r.join(' '));o.textContent=L.join('\n');document.getElementById('s').textContent=L.length}}));document.getElementById('s').textContent='PRONTO '+L.length})();
-</script></body></html>
