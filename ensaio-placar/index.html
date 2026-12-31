@@ -5316,10 +5316,11 @@ addEventListener('load',()=>_st(async()=>{const $=i=>document.getElementById(i),
  put('karaoke_ensaio/quizScores',{...Object.fromEntries(NOMES.slice(0,N).map((n,i)=>[n,{name:n,points:412-i*31+(i%2)*40}]))});fire();
  KaraokeModes.choose('quiz');await w(800);if(TELA!=='entrada')$('quizStart').click();await w(400);
  if(TELA==='entrada')return;
- const responde=(f)=>{const q=get('karaoke_ensaio/quiz'),id=String(__quizAudio.src).split('#')[1];const c=q.options.findIndex(o=>KARAOKE_MUSICAS.some(s=>o===s.t+' — '+s.a&&String(s.i||s.o)===id));
+ const certa=()=>{const q=get('karaoke_ensaio/quiz'),id=String(__quizAudio.src).split('#')[1];return q&&q.options?q.options.findIndex(o=>KARAOKE_MUSICAS.some(s=>o===s.t+' — '+s.a&&(String(s.i)===id||String(s.o)===id))):-1};
+ const responde=async(f)=>{let c=-1;for(let z=0;z<60&&c<0;z++){c=certa();if(c<0)await w(50)}const q=get('karaoke_ensaio/quiz');window.__c=c;
   for(let i=0;i<N;i++){const r=f(i);if(r)put('karaoke_ensaio/quizAnswers/'+q.id+'/u'+i,{choice:r.ok?c:(c+1)%4,ms:r.ms,name:NOMES[i]})}fire()};
- if(TELA==='fim'){for(let k=0;k<10;k++){responde(i=>({ok:(k*7+i*3)%(3+i)<2,ms:1500+i*700+k*90}));await w(60);$('btnQuizReveal').click();await w(60);$('btnQuizNext').click();await w(120)}return}
- responde(i=>({ok:1,ms:1840+i*i*37+i*420}));
+ if(TELA==='fim'){for(let k=0;k<10;k++){await responde(i=>({ok:(k*7+i*3)%(3+i)<2,ms:1500+i*700+k*90}));await w(60);$('btnQuizReveal').click();await w(60);$('btnQuizNext').click();await w(120)}return}
+ await responde(i=>({ok:1,ms:1840+i*i*37+i*420}));
  if(TELA==='aviso'){await w(+(P.get('t')||1900));document.querySelectorAll('.quiz-pop').forEach(p=>p.style.animationPlayState='paused');window.setTimeout=()=>0;const e=document.createElement('style');e.textContent='.quiz-pop:not([style*=paused]){display:none}';document.head.append(e);}
  else {await w(150);$('btnQuizReveal').click();}
 },300));var __idc=0;
