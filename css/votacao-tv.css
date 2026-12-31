@@ -31,7 +31,7 @@
 }
 .voting-splash b { font-family: var(--display); font-weight: 400; font-size: 11rem; line-height: 1; animation: popIn 0.5s cubic-bezier(.2, 1.6, .4, 1) both; }
 .voting-splash span { font-weight: 800; font-size: 3rem; }
-.vs-star { font-size: 10rem; line-height: 1.1; animation: popIn 0.7s cubic-bezier(.2, 1.6, .4, 1) both; }
+.vs-star { font-size: 10rem; line-height: 1.1; filter: drop-shadow(0 0.5rem 0 #b34700); animation: popIn 0.7s cubic-bezier(.2, 1.6, .4, 1) both; }
 
 @media (max-width: 760px), (max-aspect-ratio: 4/5) {
     .voting-overlay .voting-layout { grid-template-rows: none; padding: 1rem; }

@@ -78,7 +78,7 @@ body.vt-open { overflow: hidden; }
 }
 .vt-splash b { font-family: var(--display); font-weight: 400; font-size: clamp(3rem, 17vw, 5rem); line-height: 1; animation: vtPop 0.45s cubic-bezier(.2, 1.6, .4, 1) both; }
 .vt-splash span { font-weight: 800; font-size: 1.3rem; }
-.vt-splash-star { font-size: 6.5rem; line-height: 1.1; animation: vtSpin 0.8s cubic-bezier(.2, 1.4, .4, 1) both; }
+.vt-splash-star { font-size: 6.5rem; line-height: 1.1; filter: drop-shadow(0 5px 0 #b34700); animation: vtSpin 0.8s cubic-bezier(.2, 1.4, .4, 1) both; }
 @keyframes vtPop { from { transform: scale(0.4); opacity: 0; } to { transform: none; opacity: 1; } }
 @keyframes vtSpin { from { transform: rotate(-200deg) scale(0.2); } to { transform: none; } }
 
