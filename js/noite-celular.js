@@ -123,7 +123,8 @@ window.KaraokeNoite = (function () {
         if (naFrente()) await buscar(avisar);
         avisar('Montando o vídeo...');
         const lista = [...musicas.values()].sort((a, b) => a.quando - b.quando);
-        const cenas = lista.map((m) => ({ t: m.t, a: m.a, fotos: [...fotos.values()].filter((f) => f.m === m.id).map((f) => ({ foto: f.img, de: f.de })) }));
+        // A chave de cada foto cresce com o tempo: assim elas saem na ordem em que foram tiradas.
+        const cenas = lista.map((m) => ({ t: m.t, a: m.a, fotos: [...fotos].filter(([, f]) => f.m === m.id).sort(([x], [y]) => (x < y ? -1 : 1)).map(([, f]) => ({ foto: f.img, de: f.de })) }));
         const n = lista.length, tem = cenas.some((c) => c.fotos.length);
         return {
             campeoes: [{ nome: player.name, pontos: estado.pontos, acertos: 0, foto: player.photo || null }],
