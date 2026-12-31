@@ -1385,7 +1385,7 @@ const NOMES=['Joaquim','Clarice','Tio Zeca','Maria Fernanda Lima','Bento','Auror
 const cara=(i)=>{const c=document.createElement('canvas');c.width=c.height=96;const x=c.getContext('2d');x.fillStyle='hsl('+i*47+',70%,45%)';x.fillRect(0,0,96,96);x.font='60px serif';x.textAlign='center';x.fillText(['🦊','🐼','🐸','🦁','🐙','🐨','🐯','🐵'][i%8],48,70);return c.toDataURL('image/png')};
 const gente={};NOMES.slice(0,Math.max(N+1,2)).forEach((n,i)=>gente['u'+i]={name:n,photo:i===5?null:cara(i),timestamp:i+1});put('karaoke_ensaio/participants',gente);
 HTMLMediaElement.prototype.play=function(){return Promise.resolve()};
-window.__deezerTrackStub=id=>(window.__tocou=window.__tocou||id,{id,preview:'data:audio/wav;base64,',album:{cover_big:cara(4)}});
+window.__deezerTrackStub=id=>(window.__tocou=window.__tocou||id,{id,preview:'data:audio/wav;base64,#'+id,album:{cover_big:cara(4)}});
 const _st=window.setTimeout;window.setTimeout=(f,ms,...a)=>ms===9000||(ms===4000&&TELA==='aviso')?0:_st(f,ms,...a);
 window.__q=location.search;history.replaceState(0,'',location.pathname+'?sala=ensaio');
 </script>
