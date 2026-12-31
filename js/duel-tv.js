@@ -5,7 +5,7 @@
 
     var U = window.KaraokeUtil;
     var CFG = window.KARAOKE;
-    var SONGS = (window.KARAOKE_MUSICAS || []).slice();
+    var SONGS = (window.KARAOKE_MUSICAS || []).filter(function (x) { return !x.n && !x.d; });   // só as mais conhecidas, que têm karaokê
     var DRAW_SECONDS = 8;
     var TURN_SECONDS = 20;
     var VOTE_SECONDS = 15;

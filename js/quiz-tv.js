@@ -210,7 +210,12 @@
 
     function songsLeft() { return SONGS.filter(function (s) { return !wasPlayed(s); }); }
 
-    function freshDeck() { return shuffle(songsLeft()); }
+    // n = música incluída depois. No Cantarola as mais conhecidas vêm antes, porque alguém precisa saber a melodia.
+    function freshDeck() {
+        var left = shuffle(songsLeft());
+        if (!V || V.id !== 'hum') return left;
+        return left.filter(function (s) { return !s.n; }).concat(left.filter(function (s) { return s.n; }));
+    }
 
     function markPlayed(song) {
         var key = songKey(song);
@@ -320,7 +325,7 @@
                 failRound('Não consegui tocar as músicas agora. Confira a internet e toque em Próxima música.');
                 return;
             }
-            startRound(song, found, null);
+            startRound(song, found, null, tries);
         });
     }
 
@@ -367,7 +372,7 @@
         return { items: opts, correct: opts.indexOf(song) };
     }
 
-    function startRound(song, found, hummer) {
+    function startRound(song, found, hummer, tries) {
         var built = buildOptions(song);
         round = {
             id: 'r' + Date.now().toString(36),
@@ -417,14 +422,38 @@
         if (!V.audio) { go(); return; }
         audio.src = found.preview;
         try { audio.currentTime = 0; } catch (e) {}
-        var started = audio.play();
-        if (started && started.then) {
-            started.then(go).catch(function () {
-                failRound('Toque em Próxima música para liberar o som.');
-            });
-        } else {
-            go();
-        }
+        // Trecho que não abre: tenta a outra gravação da mesma música e, se não der, vai para outra música.
+        var mine = round;
+        var attempt = function () {
+            var over = false;
+            var slow = setTimeout(function () { broke({ name: 'Timeout' }); }, 10000);
+            var broke = function (err) {
+                if (over) return;
+                over = true;
+                clearTimeout(slow);
+                if (!V || round !== mine || phase !== 'loading') return;
+                if (err && err.name === 'NotAllowedError') { failRound('Toque em Próxima música para liberar o som.'); return; }
+                if (found.other) {
+                    audio.src = found.other;
+                    found.other = null;
+                    mine.instrumental = found.otherInstrumental;
+                    attempt();
+                    return;
+                }
+                if ((tries || 0) < 6) { loadRound((tries || 0) + 1); return; }
+                failRound('Não consegui tocar as músicas agora. Confira a internet e toque em Próxima música.');
+            };
+            var fine = function () {
+                if (over) return;
+                over = true;
+                clearTimeout(slow);
+                if (round === mine && phase === 'loading') go();
+            };
+            var started = audio.play();
+            if (started && started.then) started.then(fine, broke);
+            else fine();
+        };
+        attempt();
     }
 
     function questionText() {
@@ -1123,10 +1152,14 @@
             song.i && song.o ? deezerTrack(song.o) : Promise.resolve(null)
         ]).then(function (res) {
             var play = res[0];
-            if (!play || !play.preview) return null;
-            var coverFrom = res[1] || play;
+            var orig = res[1];
+            if (!play || !play.preview) {
+                if (!orig || !orig.preview) return null;
+                play = orig;
+            }
+            var coverFrom = orig || play;
             var al = coverFrom.album || {};
-            return { preview: play.preview, instrumental: !!song.i, cover: al.cover_xl || al.cover_big || al.cover_medium || null };
+            return { preview: play.preview, instrumental: !!song.i && play !== orig, other: orig && orig.preview && play !== orig ? orig.preview : null, otherInstrumental: false, cover: al.cover_xl || al.cover_big || al.cover_medium || null };
         });
     }
 
