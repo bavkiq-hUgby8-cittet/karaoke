@@ -954,8 +954,10 @@ body.palco .quiz-stage.lobby ~ .mini-qr { display: none; }
 .lobby-rounds button { min-width: 4.6rem; padding: 0.45rem 1.2rem; border-radius: 999px; font-family: var(--display); font-size: 1.8rem; background: var(--glass-2); border: 0.15rem solid var(--line); transition: transform 0.15s; }
 .lobby-rounds button.on { color: #062018; background: linear-gradient(180deg, #a8ffe0, var(--mint)); border-color: #d8fff0; transform: scale(1.08); }
 
-.lobby-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 1.2rem; }
-.lobby-actions .ctrl-btn { font-size: 1.2rem; padding: 0.7rem 1.4rem; border-color: rgba(34, 228, 255, 0.5); }
+.lobby-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 0.8rem; }
+.lobby-actions .ctrl-btn { font-size: 1.1rem; padding: 0.7rem 1.1rem; white-space: nowrap; border-color: rgba(34, 228, 255, 0.5); }
+
+.lobby-actions .ctrl-btn.on { color: #062018; background: linear-gradient(180deg, #a8ffe0, var(--mint)); border-color: #d8fff0; }
 
 /* Demonstração: a TV joga sozinha ao lado do QR Code */
 .demo-panel, .demo-call { display: none; }

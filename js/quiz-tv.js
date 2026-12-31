@@ -13,6 +13,14 @@
     var demoToken = 0;
     var demoDeck = [];
     var demoTimers = [];
+    var BG_POOL = 120;         // "Só música": umas 1h sem repetir; depois volta às que já ficaram de fora da partida
+    var BG_VOLUME = 0.7;
+    var BG_SILENCE = 'data:audio/wav;base64,UklGRiwAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQgAAACAgICAgICAgA==';
+    var bgOn = false;
+    var bgToken = 0;
+    var bgDeck = [];
+    var bgLast = [];
+    var bgTimer = null;
     var ROUNDS = 10;
     var ROUND_CHOICES = [10, 15, 20];
     var rounds = ROUNDS;       // escolhido na tela de entrada do Qual é a Música
@@ -114,6 +122,7 @@
 
     function closeLobby() {
         stopDemo();
+        stopBg();
         if (lobbyRef) { lobbyRef.off('value', lobbyCb); lobbyRef = null; }
         $('quizLobby').hidden = true;
         $('quizStage').classList.remove('lobby');
@@ -177,6 +186,7 @@
     function beginGame() {
         // Um toque duplo no menu não pode começar a partida sem querer.
         if (phase !== 'lobby' || Date.now() - lobbyAt < 700) return;
+        hideTitle();
         var variant = V;
         closeLobby();
         phase = 'loading';
@@ -733,6 +743,7 @@
     function toggleDemo() {
         if (demoOn) { stopDemo(); buttons(); return; }
         if (phase !== 'lobby' || !DEMO.length) return;
+        stopBg();
         demoOn = true;
         $('quizStage').classList.add('demo');
         $('quizDemoBtn').textContent = '⏹ Parar demonstração';
@@ -754,6 +765,131 @@
     function demoLater(fn, ms) {
         var token = demoToken;
         demoTimers.push(setTimeout(function () { if (demoOn && token === demoToken) fn(); }, ms));
+    }
+
+    // ---------- Só música: toca de fundo na entrada, sem mostrar nada ----------
+    // Toca músicas do jogo e risca cada uma da lista, para não cair na partida. Para não gastar a lista,
+    // só pega novas até juntar BG_POOL fora da partida (já tocadas ou da demonstração); daí em diante repete essas.
+    function toggleBg() {
+        if (bgOn) { stopBg(); return; }
+        if (phase !== 'lobby') return;
+        if (demoOn) { stopDemo(); buttons(); }
+        bgOn = true;
+        bgToken += 1;
+        var token = bgToken;
+        bgButton();
+        hideTitle();
+        // Toca um silêncio já no toque do botão: o Safari só libera o som assim.
+        audio.volume = BG_VOLUME;
+        audio.src = BG_SILENCE;
+        var p = audio.play();
+        if (p && p.catch) p.catch(function () {});
+        lobbyReady.then(function () { if (bgOn && token === bgToken) { bgDeck = []; bgSong(null, 0); } });
+    }
+
+    function stopBg() {
+        if (!bgOn) return;
+        bgOn = false;
+        bgToken += 1;
+        clearInterval(bgTimer);
+        audio.onended = audio.onerror = audio.onpause = null;
+        audio.pause();
+        audio.volume = 1;
+        bgButton();
+    }
+
+    function bgButton() {
+        var b = $('quizBgBtn');
+        b.textContent = bgOn ? '⏸ Pausar música' : '🎧 Só música';
+        b.setAttribute('aria-pressed', bgOn ? 'true' : 'false');
+        b.classList.toggle('on', bgOn);
+    }
+
+    function bgPick() {
+        if (!bgDeck.length) {
+            var free = DEMO.concat(SONGS.filter(wasPlayed));
+            var fresh = shuffle(songsLeft()).slice(0, Math.max(0, BG_POOL - free.length));
+            bgDeck = shuffle(free.concat(fresh));
+            // As que acabaram de tocar vão para o fim da nova volta.
+            bgDeck = bgDeck.filter(function (s) { return bgLast.indexOf(s) === -1; }).concat(bgDeck.filter(function (s) { return bgLast.indexOf(s) !== -1; }));
+        }
+        return bgDeck.shift() || null;
+    }
+
+    // Acha a próxima música e já deixa o trecho carregado, para emendar sem silêncio.
+    function bgFind() {
+        var s = bgPick();
+        if (!s) return Promise.resolve(null);
+        return sungTrack(s).then(function (url) {
+            if (!url) return null;
+            var cache = new Audio();
+            cache.preload = 'auto';
+            cache.src = url;
+            return { song: s, url: url, cache: cache };
+        }, function () { return null; });
+    }
+
+    function bgSong(ready, fails) {
+        clearInterval(bgTimer);
+        audio.onended = audio.onerror = audio.onpause = null;
+        bgToken += 1;
+        var token = bgToken;
+        var alive = function () { return bgOn && token === bgToken; };
+        var over = false;
+        var again = function () {
+            if (over || !alive()) return;
+            over = true;
+            clearInterval(bgTimer);
+            // Internet fora: espera um pouco e continua tentando, sem ninguém precisar tocar em nada.
+            setTimeout(function () { if (alive()) bgSong(null, fails + 1); }, fails < 5 ? 300 : 8000);
+        };
+        (ready || bgFind()).then(function (got) {
+            if (!alive()) return;
+            if (!got) { again(); return; }
+            var coming = null;
+            var goOn = function () {
+                if (over || !alive()) return;
+                over = true;
+                bgSong(coming, 0);
+            };
+            var lastAt = -1;
+            var still = 0;
+            var began = false;
+            audio.onended = goOn;
+            audio.onerror = again;
+            audio.src = got.url;
+            var start = function () {
+                if (began || !alive()) return;
+                began = true;
+                if (!got.song.d) { markPlayed(got.song); renderLeft(); }
+                bgLast.push(got.song);
+                if (bgLast.length > 40) bgLast.shift();
+                // Pausa vinda de fora (teclado, controle, fone): o botão acompanha.
+                audio.onpause = function () { if (alive() && !audio.ended && !over) stopBg(); };
+            };
+            var p = audio.play();
+            if (p && p.then) p.then(start, function (err) {
+                if (!alive()) return;
+                if (err && err.name === 'NotAllowedError') { stopBg(); TV().showToast('Toque em Só música de novo para liberar o som', 'error'); return; }
+                again();
+            });
+            else start();
+            bgTimer = setInterval(function () {
+                if (!alive()) return;
+                var at = audio.currentTime;
+                still = at === lastAt ? still + 1 : 0;
+                lastAt = at;
+                if (still >= 12) { again(); return; }
+                if (!coming && isFinite(audio.duration) && audio.duration - at < 10) coming = bgFind();
+            }, 1000);
+        });
+    }
+
+    // O computador e o celular mostram o que está tocando: aqui aparece só o nome do jogo, nunca o da música.
+    function hideTitle() {
+        try {
+            navigator.mediaSession.metadata = new window.MediaMetadata({ title: 'Karaokê', artist: 'Qual é a Música' });
+        } catch (e) {}
     }
 
     function demoRound() {
@@ -1190,6 +1326,7 @@
         $('quizDemoBtn').hidden = !DEMO.length;
         $('quizDemoBtn').addEventListener('click', toggleDemo);
     }
+    if ($('quizBgBtn')) $('quizBgBtn').addEventListener('click', toggleBg);
     document.querySelectorAll('#quizRounds [data-rounds]').forEach(function (b) {
         b.addEventListener('click', function () { pickRounds(Number(b.getAttribute('data-rounds'))); });
     });
