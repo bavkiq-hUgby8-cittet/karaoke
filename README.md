@@ -39,7 +39,7 @@ Dá para abrir os HTML direto no computador, mas a câmera e o celular da platei
 4. Aponte o QR Code (ou copie o link) para todo mundo entrar.
 5. Quando a música entrar, toque em **Tocar** se o vídeo não começar sozinho. O navegador só libera o som depois de um toque na TV.
 6. **Pausar**, **Votar**, **Pular** e **Reset** ficam na barra de baixo.
-7. A votação também abre sozinha quando o vídeo termina. Dura 20 segundos.
+7. A votação também abre sozinha quando o vídeo termina. Dura 30 segundos, ou menos se todos votarem antes. A TV mostra quem já votou e quem falta, sem mostrar as notas.
 
 O **✕** ao lado de cada nome tira a pessoa da fila.
 
@@ -52,7 +52,7 @@ O **✕** ao lado de cada nome tira a pessoa da fila.
 3. **Quero cantar**, busque a música (a busca já procura versão de karaokê) ou cole um link do YouTube.
 4. Quando for a sua vez, olhe para a TV. O celular avisa e vibra uma vez.
 5. Quem está assistindo aplaude, manda emoji, frase e foto para o telão.
-6. Na votação, escolha as estrelas e confirme. Quem cantou não vota em si.
+6. Na votação, a tela **Hora de votar** abre sozinha. Um toque na estrela já vale o voto, e dá para mudar até o tempo acabar. Quem cantou não vota em si.
 7. No fim, o cantor pode salvar um cartão da performance.
 
 ---

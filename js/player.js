@@ -14,7 +14,8 @@
         isMyTurn: false,
         joining: false
     };
-    var voting = { id: null, selected: 0, voted: false };
+    var voting = freshVote();
+    var serverOffset = 0;
     var myApplause = 0;
     var cameraStream = null;
     var modalStream = null;
@@ -65,7 +66,7 @@
         document.getElementById('discardPhotoBtn').addEventListener('click', closePhotoModal);
         document.getElementById('captureBtn').addEventListener('click', capturePhoto);
         document.getElementById('sendPhotoBtn').addEventListener('click', sendPhoto);
-        document.getElementById('voteBtn').addEventListener('click', submitVote);
+        document.getElementById('vtClose').addEventListener('click', dismissVoting);
         document.getElementById('downloadBtn').addEventListener('click', downloadCard);
         document.getElementById('closeShareBtn').addEventListener('click', closeShareCard);
 
@@ -76,7 +77,7 @@
             btn.addEventListener('click', function () { sendPhrase(btn.getAttribute('data-phrase')); });
         });
         document.querySelectorAll('.vote-star').forEach(function (btn) {
-            btn.addEventListener('click', function () { selectStar(Number(btn.getAttribute('data-value'))); });
+            btn.addEventListener('click', function () { castVote(Number(btn.getAttribute('data-value'))); });
         });
 
         if (typeof firebase === 'undefined') {
@@ -94,8 +95,16 @@
             // Ao voltar, entra de novo para os outros verem (convite, Duelo, Cantarola).
             if (on) markPresent();
         });
+        // Diferença entre o relógio do celular e o do servidor: sem isso, celular com a
+        // hora errada mostraria a votação já encerrada.
+        firebase.database().ref('.info/serverTimeOffset').on('value', function (snap) {
+            serverOffset = Number(snap.val()) || 0;
+        });
         document.addEventListener('visibilitychange', function () {
-            if (document.visibilityState === 'visible') markPresent();
+            if (document.visibilityState === 'visible') {
+                markPresent();
+                if (voting.tick) voting.tick();
+            }
         });
         window.addEventListener('pageshow', markPresent);
 
@@ -189,8 +198,8 @@
         document.getElementById('inviteAccept').addEventListener('click', function () { answerInvite('accepted'); });
         document.getElementById('inviteDecline').addEventListener('click', function () { answerInvite('declined'); });
         document.getElementById('undoDuelBtn').addEventListener('click', undoDuel);
-        document.getElementById('voteDuelA').addEventListener('click', function () { submitDuelVote('a'); });
-        document.getElementById('voteDuelB').addEventListener('click', function () { submitDuelVote('b'); });
+        document.getElementById('voteDuelA').addEventListener('click', function () { castVote('a'); });
+        document.getElementById('voteDuelB').addEventListener('click', function () { castVote('b'); });
         document.getElementById('dSearchForm').addEventListener('submit', function (e) {
             e.preventDefault();
             var q = document.getElementById('dSearchInput').value.trim();
@@ -929,111 +938,220 @@
         }
     }
 
+    // ---------- Hora de votar: tela cheia, por cima de qualquer tela do celular ----------
+    var STAR_LABELS = ['', 'Fraco', 'Regular', 'Bom!', 'Ótimo!', 'Incrível!'];
+    var SPLASH_MS = 1500;
+
+    function freshVote() {
+        return { id: null, value: null, sent: false, failed: false, duel: false, names: {}, startTime: 0, seconds: 30, over: false, nudged: {}, tick: null };
+    }
+
     function handleVoting(data) {
-        var card = document.getElementById('votingCard');
-        var interaction = document.getElementById('interactionSection');
         if (!data || !data.active) {
-            card.hidden = true;
-            resetVoting();
-            clearInterval(voteTimer);
+            endVoting();
             return;
         }
-        interaction.classList.remove('active');
+        document.getElementById('interactionSection').classList.remove('active');
         var singerKey = data.playerId || '';
-        if ((singerKey && singerKey === player.id) || data.singerId === player.queueId || (data.duel && data.partnerId === player.id)) {
-            card.hidden = true;
+        var mine = (singerKey && singerKey === player.id) ||
+            (data.singerId && data.singerId === player.queueId) ||
+            (data.duel && data.partnerId === player.id);
+        if (mine) {
+            endVoting();
             return;
         }
-        var duelVote = !!data.duel;
-        document.getElementById('votingStars').hidden = duelVote;
-        document.getElementById('voteBtn').hidden = duelVote;
-        document.getElementById('voteDuelBtns').hidden = !duelVote;
-        card.querySelector('.vote-alert').textContent = duelVote ? '⚔️ Quem cantou melhor?' : '⭐ Dê a sua nota!';
-        if (data.singerId !== voting.id) {
-            resetVoting();
-            voting.id = data.singerId;
-            if (navigator.vibrate) navigator.vibrate([160, 70, 160]);
-            card.scrollIntoView({ behavior: 'smooth', block: 'center' });
-            if (data.startTime) startVoteTimer(data.startTime);
+        if (!data.startTime) return;
+        var id = (data.round || '') + '|' + (data.singerId || '');
+        var isNew = id !== voting.id;
+        if (isNew) {
+            endVoting();
+            voting.id = id;
+            voting.duel = !!data.duel;
+            voting.names = { a: data.singerName || 'A', b: data.partnerName || 'B' };
         }
-        card.hidden = false;
-        document.getElementById('votingFor').textContent = duelVote ? (data.singerName || '') + ' ⚔️ ' + (data.partnerName || '') : (data.singerName || '');
-        if (duelVote) {
-            document.getElementById('voteDuelA').textContent = 'A · ' + (data.singerName || '');
-            document.getElementById('voteDuelB').textContent = 'B · ' + (data.partnerName || '');
-            document.getElementById('voteDuelBtns').hidden = voting.voted;
+        voting.startTime = Number(data.startTime) || 0;
+        // TV antiga não manda "seconds" e fecha em 20.
+        voting.seconds = Number(data.seconds) || 20;
+        // Recarregou a página ou voltou do bloqueio: o voto que já está no banco vale.
+        var saved = data.votes && data.votes[player.id];
+        if (saved && voting.value === null) {
+            voting.value = saved;
+            voting.sent = true;
         }
+        if (isNew) openVoting(data);
+        else paintVote();
+    }
+
+    function voteLeft() {
+        return voting.seconds - Math.max(0, Date.now() + serverOffset - voting.startTime) / 1000;
+    }
+
+    function openVoting(data) {
+        // Votação esquecida (TV fechada no meio): não prende o celular.
+        if (voteLeft() <= 0) { voting.over = true; return; }
+        var el = document.getElementById('votingCard');
+        document.getElementById('vtTitle').textContent = 'Hora de votar!';
+        document.getElementById('votingFor').textContent = voting.duel ? voting.names.a + ' ⚔️ ' + voting.names.b : (data.singerName || '');
         document.getElementById('votingSong').textContent = U.decodeHtml(data.singerSong || '');
+        document.getElementById('vtAsk').textContent = voting.duel ? 'Quem cantou melhor?' : 'Que nota você dá?';
+        document.getElementById('votingStars').hidden = voting.duel;
+        document.getElementById('voteDuelBtns').hidden = !voting.duel;
+        document.getElementById('voteDuelA').textContent = 'A · ' + voting.names.a;
+        document.getElementById('voteDuelB').textContent = 'B · ' + voting.names.b;
+        var avatar = document.getElementById('vtAvatar');
+        var photo = U.safeDataImage(data.singerPhoto);
+        avatar.replaceChildren();
+        if (photo) {
+            var img = document.createElement('img');
+            img.src = photo;
+            img.alt = '';
+            avatar.appendChild(img);
+        } else {
+            avatar.textContent = voting.duel ? '⚔️' : '🎤';
+        }
+        // Fecha o teclado de quem estava escolhendo música.
+        if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+        el.hidden = false;
+        document.body.classList.add('vt-open');
+        paintVote();
+        if (voting.value === null) {
+            // A abertura também segura o dedo de quem ainda estava aplaudindo.
+            var splash = document.getElementById('vtSplash');
+            splash.hidden = false;
+            clearTimeout(splashTimer);
+            splashTimer = setTimeout(function () { splash.hidden = true; }, SPLASH_MS);
+            buzz([220, 90, 220, 90, 380]);
+        }
+        try { el.focus({ preventScroll: true }); } catch (e) {}
+        startVoteTimer();
+    }
+    var splashTimer = null;
+
+    function buzz(pattern) {
+        if (navigator.vibrate) { try { navigator.vibrate(pattern); } catch (e) {} }
     }
 
-    function startVoteTimer(startTime) {
-        var timerEl = document.getElementById('voteTimerBig');
+    function startVoteTimer() {
         clearInterval(voteTimer);
-        var localStart = Date.now();
-        var already = Math.max(0, Math.floor((localStart - startTime) / 1000));
-        var update = function () {
-            var elapsed = already + Math.floor((Date.now() - localStart) / 1000);
-            var remaining = Math.max(0, CFG.voteSeconds - elapsed);
-            timerEl.textContent = String(remaining);
-            timerEl.classList.toggle('urgent', remaining <= 5 && remaining > 0);
-            if (remaining <= 0) clearInterval(voteTimer);
+        voting.tick = function () {
+            if (voting.over) return;
+            var left = voteLeft();
+            var shown = Math.max(0, Math.min(voting.seconds, Math.ceil(left)));
+            var timerEl = document.getElementById('voteTimerBig');
+            var el = document.getElementById('votingCard');
+            timerEl.textContent = String(shown);
+            document.getElementById('vtBar').style.width = Math.max(0, Math.min(100, 100 * left / voting.seconds)) + '%';
+            var missing = voting.value === null;
+            el.classList.toggle('urgent', missing && shown <= 10);
+            // Quem ainda não votou é chamado de novo na metade do tempo e nos 10 s finais.
+            if (missing && shown > 0) {
+                [Math.round(voting.seconds / 2), 10, 5].forEach(function (mark) {
+                    if (shown === mark && !voting.nudged[mark]) {
+                        voting.nudged[mark] = true;
+                        buzz([200, 80, 200]);
+                    }
+                });
+                if (shown <= 10) document.getElementById('vtTitle').textContent = 'Falta o seu voto!';
+            }
+            if (left <= 0) {
+                voting.over = true;
+                clearInterval(voteTimer);
+                paintVote();
+                // Se a TV não fechar a votação, a tela sai sozinha.
+                overTimer = setTimeout(hideVoting, 2500);
+            }
         };
-        update();
-        voteTimer = setInterval(update, 250);
+        voting.tick();
+        voteTimer = setInterval(function () { if (voting.tick) voting.tick(); }, 250);
+    }
+    var overTimer = null;
+
+    // Um toque já vale o voto. Dá para mudar até o tempo acabar; conta só o último.
+    function castVote(value) {
+        if (!value || !voting.id || voting.over || !player.id || voteLeft() <= 0) return;
+        if (!document.getElementById('vtSplash').hidden) return;
+        if (voting.value === value && !voting.failed) return;
+        var round = voting;
+        var before = { value: voting.value, sent: voting.sent };
+        voting.value = value;
+        voting.sent = false;
+        voting.failed = false;
+        paintVote();
+        buzz(40);
+        gameRef.child('voting/votes/' + player.id).set(value).then(function () {
+            if (voting !== round || voting.value !== value) return;
+            voting.sent = true;
+            paintVote();
+            buzz([80, 40, 80]);
+        }).catch(function () {
+            if (voting !== round || voting.value !== value) return;
+            voting.value = before.value;
+            voting.sent = before.sent;
+            voting.failed = true;
+            paintVote();
+        });
     }
 
-    function selectStar(value) {
-        if (voting.voted || !value) return;
-        voting.selected = value;
+    function paintVote() {
+        var el = document.getElementById('votingCard');
+        var v = voting.value;
+        var has = v !== null;
+        el.classList.toggle('voted', has && voting.sent);
+        el.classList.toggle('picked', has);
+        if (has) el.classList.remove('urgent');
         document.querySelectorAll('.vote-star').forEach(function (star) {
-            star.classList.toggle('active', Number(star.getAttribute('data-value')) <= value);
+            var n = Number(star.getAttribute('data-value'));
+            star.classList.toggle('active', !voting.duel && has && n <= Number(v));
+            star.setAttribute('aria-checked', !voting.duel && has && n === Number(v) ? 'true' : 'false');
+            star.disabled = voting.over;
         });
-        var btn = document.getElementById('voteBtn');
-        btn.disabled = false;
-        var labels = ['', 'Fraco', 'Regular', 'Bom!', 'Ótimo!', 'Incrível!'];
-        btn.textContent = 'Votar ' + value + ' ⭐ · ' + labels[value];
-        if (navigator.vibrate) navigator.vibrate(20);
+        ['a', 'b'].forEach(function (k) {
+            var b = document.getElementById('voteDuel' + k.toUpperCase());
+            b.classList.toggle('picked', voting.duel && v === k);
+            b.disabled = voting.over;
+        });
+        var status = document.getElementById('vtStatus');
+        status.replaceChildren();
+        var line = function (tag, text) {
+            var n = document.createElement(tag);
+            n.textContent = text;
+            status.appendChild(n);
+        };
+        if (voting.over) {
+            line('b', has ? (voting.sent ? '✓ Seu voto valeu!' : 'Seu voto não chegou a tempo') : 'Tempo encerrado');
+            line('span', 'Olhe o resultado na TV');
+        } else if (voting.failed) {
+            line('b', 'Seu voto não foi enviado');
+            line('span', 'Toque de novo');
+        } else if (has) {
+            var what = voting.duel ? voting.names[v] : v + (Number(v) === 1 ? ' estrela' : ' estrelas') + ' · ' + STAR_LABELS[Number(v)];
+            line('b', voting.sent ? '✓ Voto enviado!' : 'Enviando...');
+            line('span', what);
+            line('small', 'Dá para mudar até o tempo acabar');
+        } else {
+            line('b', voting.duel ? 'Toque em quem cantou melhor' : 'Toque em uma estrela');
+        }
+        if (has) document.getElementById('vtTitle').textContent = voting.sent ? 'Obrigado!' : 'Hora de votar!';
+        document.getElementById('vtClose').hidden = !(has && voting.sent) || voting.over;
     }
 
-    function submitVote() {
-        if (!voting.selected || voting.voted || !player.id) return;
-        gameRef.child('voting/votes/' + player.id).set(voting.selected).then(function () {
-            voting.voted = true;
-            var btn = document.getElementById('voteBtn');
-            btn.disabled = true;
-            btn.textContent = '✓ Voto enviado!';
-            btn.classList.add('voted');
-            if (navigator.vibrate) navigator.vibrate([80, 40, 80]);
-            showToast('Voto enviado!', 'success');
-        }).catch(function () {
-            showToast('Não foi possível votar', 'error');
-        });
+    function dismissVoting() {
+        hideVoting();
     }
 
-    function submitDuelVote(side) {
-        if (voting.voted || !player.id) return;
-        voting.voted = true;
-        gameRef.child('voting/votes/' + player.id).set(side).then(function () {
-            document.getElementById('voteDuelBtns').hidden = true;
-            card().querySelector('.vote-alert').textContent = '✓ Voto enviado! Veja na TV.';
-            if (navigator.vibrate) navigator.vibrate([80, 40, 80]);
-        }).catch(function () {
-            voting.voted = false;
-            showToast('Não foi possível votar', 'error');
-        });
-        function card() { return document.getElementById('votingCard'); }
+    function hideVoting() {
+        document.getElementById('votingCard').hidden = true;
+        document.getElementById('vtSplash').hidden = true;
+        document.body.classList.remove('vt-open');
     }
 
-    function resetVoting() {
-        voting = { id: null, selected: 0, voted: false };
-        document.querySelectorAll('.vote-star').forEach(function (star) { star.classList.remove('active'); });
-        var btn = document.getElementById('voteBtn');
-        btn.disabled = true;
-        btn.textContent = 'Toque nas estrelas';
-        btn.classList.remove('voted');
-        var timer = document.getElementById('voteTimerBig');
-        timer.textContent = String(CFG.voteSeconds);
-        timer.classList.remove('urgent');
+    function endVoting() {
+        clearInterval(voteTimer);
+        clearTimeout(splashTimer);
+        clearTimeout(overTimer);
+        hideVoting();
+        document.getElementById('votingCard').classList.remove('urgent', 'voted', 'picked');
+        voting = freshVote();
     }
 
     function checkMyResult(result) {
