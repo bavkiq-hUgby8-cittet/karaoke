@@ -1350,7 +1350,7 @@
     function countUp(el, target, ms) {
         var start = performance.now();
         var step = function (now) {
-            var t = Math.min(1, (now - start) / ms);
+            var t = Math.max(0, Math.min(1, (now - start) / ms));
             var eased = 1 - Math.pow(1 - t, 3);
             el.textContent = String(Math.round(target * eased));
             if (t < 1) requestAnimationFrame(step);
