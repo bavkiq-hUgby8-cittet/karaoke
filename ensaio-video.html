@@ -28,6 +28,8 @@ async function rodar(){
  const c=await ate(async()=>!$('cel','clipeCard').hidden,20000);log('cartão: '+(c?$('cel','clipeTexto').textContent:'NÃO APARECEU'));if(!c)return;await w(3000);
  const d=await W('cel').KaraokeNoite.preparar(()=>{});log('vídeo: '+d.cenas.map(x=>x.t+' '+x.fotos.length).join(', '));
  log('no banco passou aberto: '+foi.some(s=>s.includes('data:image')||s.includes('Evid'))+' ('+foi.length+' olhadas); sobrou: '+(await R.child('clipe').once('value')).exists());
+ for(const t of [300,1500,5000,6000]){await w(t);const v=(await R.child('clipe').once('value')).val();log('depois de mais '+t+' ms: '+(v?Object.keys(Object.values(v)[0]).join()+' '+JSON.stringify(v).length+' letras':'nada'))}
+ if(q.get('curto')){for(let i=0;i<3;i++){await W('cel').KaraokeNoite.preparar(()=>{});await w(1500);log('pedido '+(i+1)+' de novo: '+((await R.child('clipe').once('value')).exists()?'SOBROU':'nada sobrou'))}await R.remove();await w(1000);log('sala: '+((await R.once('value')).exists()?'SOBROU':'vazia'));log('FIM');return}
  const t0=Date.now();$('cel','clipeBtn').click();
  const f=await ate(()=>W('cel').VideoCampeao.arquivo(),150000);log(f?`arquivo: ${f.name} ${f.type} ${(f.size/1e6).toFixed(1)} MB em ${Math.round((Date.now()-t0)/1000)} s`:'SEM ARQUIVO');
  if(f&&f.type.startsWith('video'))log('duração: '+await new Promise(r=>{const v=document.createElement('video');v.onloadedmetadata=()=>r(v.duration);v.onerror=()=>r('erro');v.src=URL.createObjectURL(f)}));
