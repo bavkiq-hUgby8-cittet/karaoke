@@ -944,11 +944,6 @@ body.palco .quiz-stage.lobby ~ .mini-qr { display: none; }
 .board-row.board-more { justify-content: center; font-size: 1.4rem; font-weight: 800; color: var(--text-soft); }
 .board-list.none { place-items: center; }
 .board-none { font-family: var(--display); font-size: 3.2rem; text-align: center; animation: rise 0.5s ease both; }
-/* Fim da partida: mesmo placar, sem o nome da música, com os pontos em destaque */
-.final-board .board-head { display: none; }
-.final-board .board-line { font-size: 1.1rem; }
-.final-board .board-title { font-size: 2.8rem; }
-.final-board .c3 .board-pts { display: block; font-size: 1.2rem; min-width: 0; }
 .board-av { font-family: var(--display); color: #fff; }
 
 /* Coluna da direita no Qual é a Música: o placar geral ocupa o espaço da fila do karaokê */
@@ -964,6 +959,54 @@ body.palco .quiz-stage.lobby ~ .mini-qr { display: none; }
     body.mode-quiz .score-item:nth-child(-n+3) { padding-top: 0.3rem; padding-bottom: 0.3rem; background: rgba(255, 200, 61, 0.16); }
     body.mode-quiz .score-item:nth-child(-n+3) .rank { background: none; font-size: 1.7rem; }
     body.mode-quiz .score-item:nth-child(-n+3) .name { font-size: 1.5rem; }
+}
+/* Tela de entrada: quantas rodadas */
+.lobby-rounds { display: flex; align-items: center; gap: 0.7rem; font-size: 1.5rem; font-weight: 800; }
+.lobby-rounds span { margin-right: 0.3rem; }
+.lobby-rounds button { min-width: 4.6rem; padding: 0.45rem 1.2rem; border-radius: 999px; font-family: var(--display); font-size: 1.8rem; background: var(--glass-2); border: 0.15rem solid var(--line); transition: transform 0.15s; }
+.lobby-rounds button.on { color: #062018; background: linear-gradient(180deg, #a8ffe0, var(--mint)); border-color: #d8fff0; transform: scale(1.08); }
+
+/* Fim da partida: pódio com as fotos, quem ganhou bem grande */
+.quiz-podium { display: none; }
+.quiz-stage.party { padding: 2% 3% 1.5%; background: radial-gradient(60% 70% at 50% 45%, rgba(255, 200, 61, 0.35), transparent 70%), linear-gradient(160deg, #3a0f6e, #0b0420 75%); }
+.quiz-stage.party .quiz-body, .quiz-stage.party .quiz-timer, .quiz-stage.party .quiz-answered, .quiz-stage.party .quiz-tag { display: none; }
+.quiz-stage.party .quiz-bottom { margin: 0; }
+.quiz-stage.party .quiz-podium { min-height: 0; display: flex; flex-direction: column; align-items: center; gap: 0.5rem; }
+.quiz-stage.party .quiz-top { position: relative; z-index: 1; }
+.podium-rays { position: absolute; left: 50%; top: 45%; width: 110rem; height: 110rem; margin: -55rem 0 0 -55rem; border-radius: 50%; opacity: 0.16; will-change: transform; background: repeating-conic-gradient(#ffc83d 0 9deg, transparent 9deg 18deg); animation: spin 40s linear infinite; }
+.podium-eyebrow { position: relative; font-family: var(--display); font-size: 2.4rem; line-height: 1; color: var(--gold); text-shadow: 0 0.12em 0 #5b1aa8; }
+.podium-steps { position: relative; flex: 1; min-height: 0; width: 100%; display: flex; align-items: flex-end; justify-content: center; gap: 1.4rem; }
+.pod { flex: 0 1 15rem; min-width: 0; display: flex; flex-direction: column; align-items: center; animation: rise 0.6s ease both; }
+.pod-1 { order: 2; flex-basis: 24rem; animation-delay: 1s; } .pod-2 { order: 1; animation-delay: 0.5s; } .pod-3 { order: 3; }
+.pod-photo { position: relative; }
+.pod-av { width: 7.6rem; height: 7.6rem; border-radius: 50%; overflow: hidden; display: grid; place-items: center; font-family: var(--display); font-size: 3.8rem; background: linear-gradient(135deg, var(--violet), var(--magenta)); box-shadow: 0 0 0 0.35rem #d9d9f2, 0 0.8rem 1.6rem rgba(0, 0, 0, 0.5); }
+.pod-3 .pod-av { box-shadow: 0 0 0 0.35rem #e0a060, 0 0.8rem 1.6rem rgba(0, 0, 0, 0.5); }
+.pod-av img { width: 100%; height: 100%; object-fit: cover; }
+.pod.champ .pod-av { width: 15rem; height: 15rem; font-size: 8rem; box-shadow: 0 0 0 0.6rem var(--gold), 0 0 3.5rem rgba(255, 200, 61, 0.8); }
+.pod-crown { position: absolute; left: 50%; top: -3.1rem; font-size: 4.4rem; line-height: 1; transform: translateX(-50%); animation: crown 1.8s ease-in-out infinite; }
+@keyframes crown { 0%, 100% { transform: translateX(-50%) rotate(-7deg); } 50% { transform: translateX(-50%) translateY(-0.4rem) rotate(7deg); } }
+.pod-name { max-width: 100%; margin-top: 0.7rem; font-family: var(--display); font-size: 1.8rem; line-height: 1.15; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pod.champ .pod-name { font-size: 3.2rem; max-width: 30rem; text-shadow: 0 0.1em 0 #5b1aa8; }
+.pod-pts { font-family: var(--display); font-size: 1.6rem; color: var(--gold); line-height: 1.2; }
+.pod.champ .pod-pts { font-size: 2.2rem; }
+.pod-hits { font-size: 1rem; font-weight: 700; color: var(--text-soft); }
+.pod-block { width: 100%; margin-top: 0.5rem; border-radius: 0.8rem 0.8rem 0 0; display: grid; place-items: center; font-family: var(--display); font-size: 2rem; color: #2a0a00; }
+.pod-1 .pod-block { height: 4.4rem; font-size: 2.6rem; background: linear-gradient(180deg, #fff1b8, var(--gold) 55%, var(--orange)); }
+.pod-2 .pod-block { height: 3.4rem; background: linear-gradient(180deg, #ffffff, #c3c3ea); }
+.pod-3 .pod-block { height: 2.4rem; background: linear-gradient(180deg, #ffd3a8, #d98a4a); }
+.podium-steps.tie .pod.champ { flex-basis: 20rem; }
+.podium-steps.tie .pod.champ .pod-av { width: 12rem; height: 12rem; font-size: 6rem; }
+.podium-steps.tie .pod.champ .pod-name { font-size: 2.4rem; }
+.podium-steps.tie .pod.champ .pod-block { height: 4.4rem; background: linear-gradient(180deg, #fff1b8, var(--gold) 55%, var(--orange)); }
+.podium-rest { position: relative; display: flex; flex-wrap: wrap; justify-content: center; gap: 0.4rem; max-height: 5rem; overflow: hidden; }
+.podium-song { position: relative; min-height: 1.5rem; font-size: 1.15rem; font-weight: 800; color: #b9ffe6; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.quiz-confetti { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 3; }
+@media (max-width: 760px), (max-aspect-ratio: 4/5) {
+    .lobby-rounds { font-size: 0.8rem; gap: 0.3rem; } .lobby-rounds button { font-size: 0.9rem; min-width: 2.2rem; padding: 0.15rem 0.5rem; }
+    .podium-eyebrow { font-size: 0.9rem; } .podium-steps { gap: 0.4rem; } .podium-rest, .pod-hits { display: none; }
+    .pod-av { width: 2.4rem; height: 2.4rem; font-size: 1.2rem; } .pod.champ .pod-av, .podium-steps.tie .pod.champ .pod-av { width: 4.4rem; height: 4.4rem; font-size: 2rem; }
+    .pod-crown { font-size: 1.4rem; top: -1rem; } .pod-name, .pod.champ .pod-name, .podium-steps.tie .pod.champ .pod-name { font-size: 0.85rem; margin-top: 0.2rem; }
+    .pod-pts, .pod.champ .pod-pts { font-size: 0.75rem; } .pod-block.pod-block { height: 1.2rem; font-size: 0.8rem; } .podium-song { font-size: 0.7rem; min-height: 0; }
 }
 @media (prefers-reduced-motion: reduce) { .quiz-pop { bottom: 3rem; } }
 @media (max-width: 760px), (max-aspect-ratio: 4/5) {
@@ -1063,6 +1106,12 @@ body.palco .quiz-stage.lobby ~ .mini-qr { display: none; }
                                     <h2 class="quiz-q" id="quizLobbyTitle">🎵 Qual é a Música</h2>
                                     <p class="lobby-count" id="quizLobbyCount" aria-live="polite">Ninguém entrou ainda</p>
                                     <div class="lobby-people" id="quizLobbyPeople"></div>
+                                    <div class="lobby-rounds" id="quizRounds" role="group" aria-label="Quantas rodadas">
+                                        <span>Rodadas</span>
+                                        <button type="button" data-rounds="10">10</button>
+                                        <button type="button" data-rounds="15">15</button>
+                                        <button type="button" data-rounds="20">20</button>
+                                    </div>
                                     <button class="btn-big" id="quizStart" type="button">▶ Iniciar</button>
                                     <p class="lobby-hint">Toque em Iniciar quando todos entrarem. <span id="quizLobbyLeft"></span></p>
                                 </div>
@@ -1097,6 +1146,15 @@ body.palco .quiz-stage.lobby ~ .mini-qr { display: none; }
                                 </div>
                                 <div class="board-line"><h2 class="board-title" id="boardTitle"></h2><span id="boardCount"></span></div>
                                 <ol class="board-list" id="boardList"></ol>
+                            </div>
+                            <div class="quiz-podium" id="quizPodium">
+                                <div class="podium-rays" aria-hidden="true"></div>
+                                <p class="podium-eyebrow" id="podiumEyebrow"></p>
+                                <p class="board-none" id="podiumNobody" hidden>😅 Ninguém pontuou desta vez</p>
+                                <div class="podium-steps" id="podiumSteps"></div>
+                                <div class="podium-rest" id="podiumRest"></div>
+                                <p class="podium-song" id="podiumSong"></p>
+                                <canvas class="quiz-confetti" id="quizConfetti" aria-hidden="true"></canvas>
                             </div>
                             <div class="quiz-pops" id="quizPops" aria-hidden="true"></div>
                             <div class="quiz-bottom">
@@ -3318,6 +3376,7 @@ window.KARAOKE_MUSICAS = [
         pauseVideo: function () { pauseVideo(); },
         fillAvatar: fillAvatar,
         confetti: function (ms) { confetti(document.getElementById('confetti'), ms); },
+        confettiOn: confetti,
         showToast: function (m, t) { showToast(m, t); },
         renderScores: function () { renderScores(lastScores); },
         emptyState: emptyState,
@@ -3414,11 +3473,17 @@ window.KARAOKE_MUSICAS = [
 
     // Placar dos jogos (todos os modos menos o Karaokê somam aqui)
     var gameScores = null;
+    var matchRows = null;      // placar da partida em andamento (Qual é a Música)
+    function setMatchBoard(rows) {
+        matchRows = rows;
+        if (busy()) $('scoreTitle').textContent = rows ? 'Placar da partida' : 'Placar dos jogos';
+        renderGameScores();
+    }
     function renderGameScores() {
         if (!busy()) return;
         var U = window.KaraokeUtil;
         var list = $('scoreboard');
-        var rows = U.scoreRows(gameScores);
+        var rows = matchRows ? matchRows.filter(function (r) { return r.points > 0; }) : U.scoreRows(gameScores);
         list.replaceChildren();
         if (!rows.length) {
             list.appendChild(TV().emptyState('🎮', 'Ninguém pontuou ainda'));
@@ -3493,6 +3558,7 @@ window.KARAOKE_MUSICAS = [
         setButtons: setButtons,
         addPoints: addPoints,
         renderGameScores: renderGameScores,
+        setMatchBoard: setMatchBoard,
         resetGameScores: function () { TV().ref().child('quizScores').remove(); }
     };
 })();
@@ -3504,8 +3570,14 @@ window.KARAOKE_MUSICAS = [
     'use strict';
 
     var U = window.KaraokeUtil;
-    var SONGS = (window.KARAOKE_MUSICAS || []).filter(function (x) { return x.i || x.o; });
+    var SONGS = (window.KARAOKE_MUSICAS || []).filter(function (x) { return (x.i || x.o) && !x.d; });   // d = só da demonstração
     var ROUNDS = 10;
+    var ROUND_CHOICES = [10, 15, 20];
+    var rounds = ROUNDS;       // escolhido na tela de entrada do Qual é a Música
+    var match = null;          // a partida: pontos, acertos e músicas de cada pessoa (só na memória da TV)
+    var photos = {};           // foto de quem entrou, guardada na TV: não some se o celular desconectar
+    var partyTimer = null;
+    var partyOn = false;
     var played = {};           // músicas que já tocaram nesta sala: não voltam até alguém tocar em Repetir músicas
     var REVEAL_SECONDS = 9;
     var LOBBY_MAX = 12;
@@ -3551,6 +3623,9 @@ window.KARAOKE_MUSICAS = [
         roundNo = 0;
         phase = 'idle';
         hummerOrder = [];
+        match = null;
+        photos = {};
+        rounds = savedRounds();
         TV().ref().update({ mode: V.id, quiz: null });
         Modes().renderGameScores();
         var variant = V;
@@ -3582,7 +3657,9 @@ window.KARAOKE_MUSICAS = [
     // ---------- Tela de entrada: QR Code parado até alguém tocar em Iniciar ----------
     function openLobby() {
         phase = 'lobby';
+        roundNo = 0;
         lobbyAt = Date.now();
+        pickRounds(rounds);
         buttons();
         $('quizLobbyQr').src = $('qrBig').src;
         $('quizLobbyTitle').textContent = V.icon + ' ' + V.name;
@@ -3599,7 +3676,33 @@ window.KARAOKE_MUSICAS = [
         $('quizStage').classList.remove('lobby');
     }
 
+    function savedRounds() {
+        var n = 0;
+        try { n = Number(localStorage.getItem(U.storageKey('rounds'))); } catch (e) {}
+        return ROUND_CHOICES.indexOf(n) !== -1 ? n : ROUNDS;
+    }
+
+    function pickRounds(n) {
+        rounds = n;
+        try { localStorage.setItem(U.storageKey('rounds'), String(n)); } catch (e) {}
+        document.querySelectorAll('#quizRounds [data-rounds]').forEach(function (b) {
+            var on = Number(b.getAttribute('data-rounds')) === n;
+            b.classList.toggle('on', on);
+            b.setAttribute('aria-pressed', on ? 'true' : 'false');
+        });
+        renderLeft();
+    }
+
+    // Guarda a foto de quem está na sala. Vale até o fim da partida, mesmo que o celular durma.
+    function keepPhotos(people) {
+        Object.keys(people || {}).forEach(function (id) {
+            var src = U.safeDataImage(people[id] && people[id].photo);
+            if (src) photos[id] = src;
+        });
+    }
+
     function renderLobby(people) {
+        keepPhotos(people);
         var ids = Object.keys(people).sort(function (a, b) {
             return (Number(people[a] && people[a].timestamp) || 0) - (Number(people[b] && people[b].timestamp) || 0);
         });
@@ -3634,10 +3737,14 @@ window.KARAOKE_MUSICAS = [
         var variant = V;
         closeLobby();
         phase = 'loading';
+        match = { rounds: rounds, players: {}, songs: [] };
         buttons();
         setStage('loading');
         lobbyReady.then(function () {
             if (V !== variant || phase !== 'loading') return;
+            // Nunca promete mais rodadas do que músicas que ainda não tocaram.
+            match.rounds = Math.max(1, Math.min(rounds, songsLeft().length || rounds));
+            Modes().setMatchBoard([]);
             phase = 'idle';
             deck = freshDeck();
             next();
@@ -3673,7 +3780,8 @@ window.KARAOKE_MUSICAS = [
         if (phase !== 'lobby') return;
         var n = songsLeft().length;
         $('quizLobbyLeft').textContent = !n ? 'Todas as músicas já tocaram.'
-            : n === 1 ? 'Só 1 música ainda não tocou.' : n + ' músicas ainda não tocaram.';
+            : n < rounds ? 'Só dá para ' + n + (n === 1 ? ' rodada' : ' rodadas') + ' sem repetir música.'
+            : n + ' músicas ainda não tocaram.';
     }
 
     // Acabaram as músicas novas: a TV avisa e para. Só repete se alguém mandar.
@@ -3700,7 +3808,9 @@ window.KARAOKE_MUSICAS = [
         closeLobby();
         if (answersRef) answersRef.off();
         clearPops();
-        $('quizStage').classList.remove('ranking', 'final-board');
+        stopParty();
+        Modes().setMatchBoard(null);
+        $('quizStage').classList.remove('ranking', 'party');
         $('quizStage').hidden = true;
         phase = 'idle';
         V = null;
@@ -3723,16 +3833,32 @@ window.KARAOKE_MUSICAS = [
         if (!V || phase === 'loading') return;
         if (phase === 'lobby') { beginGame(); return; }
         if (phase === 'empty') { clearTimers(); finish(); return; }
-        if (phase === 'end') roundNo = 0;
+        if (phase === 'end') {
+            stopParty();
+            roundNo = 0;
+            if (V.lobby) {
+                // Jogar de novo volta à entrada: dá para mudar as rodadas e entrar mais gente.
+                clearTimers();
+                audio.pause();
+                $('quizStage').classList.remove('party');
+                TV().ref().child('quiz').remove();
+                Modes().setMatchBoard(null);
+                openLobby();
+                renderLeft();
+                return;
+            }
+        }
         clearTimers();
         audio.pause();
-        if (roundNo >= ROUNDS) { finish(); return; }
+        if (roundNo >= totalRounds()) { finish(); return; }
         roundNo += 1;
         phase = 'loading';
         buttons();
         setStage('loading');
         if (V.audio) loadRound(0); else startHum();
     }
+
+    function totalRounds() { return V && V.board && match ? match.rounds : ROUNDS; }
 
     function pickSong() {
         while (deck.length && wasPlayed(deck[0])) deck.shift();
@@ -3823,12 +3949,17 @@ window.KARAOKE_MUSICAS = [
                 variant: V.id,
                 phase: 'playing',
                 round: roundNo,
-                total: ROUNDS,
+                total: totalRounds(),
                 seconds: V.seconds,
                 question: questionText(),
                 options: round.options.map(function (o) { return o.a ? o.t + ' — ' + o.a : o.t; }),
                 startedAt: round.startAt
             };
+            if (V.board) {
+                keepPhotos(TV().participants());
+                match.songs.push(song);
+                data.board = publicBoard();
+            }
             if (hummer) {
                 data.hummerId = hummer.id;
                 data.hummerName = hummer.name;
@@ -3951,6 +4082,7 @@ window.KARAOKE_MUSICAS = [
         });
         winners.sort(function (a, b) { return b.pts - a.pts || (times[a.id] === times[b.id] ? 0 : times[a.id] - times[b.id]); });
         winners.forEach(function (w) { Modes().addPoints(w.name, w.pts); });
+        if (V.board) scoreMatch(winners, times);
         var hummerPts = 0;
         if (r.hummer) {
             hummerPts = Math.min(100, winners.length * 30);
@@ -3963,7 +4095,8 @@ window.KARAOKE_MUSICAS = [
             artist: r.song.a,
             cover: r.cover || null,
             hummerPts: hummerPts,
-            winners: winners.slice(0, 20)
+            winners: winners.slice(0, 60),
+            board: V.board ? publicBoard() : null
         });
         buttons();
         setStage('reveal', { winners: winners, times: times, hummerPts: hummerPts });
@@ -3978,6 +4111,7 @@ window.KARAOKE_MUSICAS = [
         audio.pause();
         var variant = V;
         buttons();
+        if (V.board) { endMatch(); return; }
         TV().ref().child('quizScores').once('value', function (snap) {
             if (V !== variant) return;
             var rows = U.scoreRows(snap.val());
@@ -4002,10 +4136,10 @@ window.KARAOKE_MUSICAS = [
         $('quizEq').classList.remove('on');
         vinyl.classList.remove('spin');
         rev.hidden = true;
-        $('quizStage').classList.remove('ranking', 'final-board');
+        $('quizStage').classList.remove('ranking', 'party');
         opts.replaceChildren();
         var prefix = V ? V.icon + ' ' + V.name + ' · ' : '';
-        $('quizRound').textContent = prefix + 'Rodada ' + Math.min(ROUNDS, Math.max(1, roundNo)) + ' de ' + ROUNDS;
+        $('quizRound').textContent = prefix + 'Rodada ' + Math.min(totalRounds(), Math.max(1, roundNo)) + ' de ' + totalRounds();
         if (kind === 'loading') {
             $('quizQuestion').textContent = V && V.id === 'hum' ? 'Escolhendo quem cantarola...' : 'Escolhendo a música...';
             $('quizTimerFill').style.width = '100%';
@@ -4035,7 +4169,6 @@ window.KARAOKE_MUSICAS = [
                 opts.appendChild(li0);
             }
             $('quizAnswered').textContent = 'Jogar de novo começa outra partida';
-            if (V.board && rows.length) renderFinalBoard(rows);
             return;
         }
         $('quizQuestion').textContent = kind === 'reveal' ? 'Era essa!' : questionText();
@@ -4120,12 +4253,174 @@ window.KARAOKE_MUSICAS = [
         }));
     }
 
-    // Fim da partida: o placar geral no mesmo formato grande.
-    function renderFinalBoard(rows) {
-        $('quizStage').classList.add('ranking', 'final-board');
-        $('boardTitle').textContent = '🏆 Placar dos jogos';
-        $('boardCount').textContent = 'Jogar de novo começa outra partida';
-        fillBoard(rows.map(function (row) { return { name: row.name, time: '', pts: row.points + ' pts' }; }));
+    // ---------- A partida: pontos de cada pessoa ----------
+    function scoreMatch(winners, times) {
+        Object.keys(answers).forEach(function (pid) {
+            if (!match.players[pid]) match.players[pid] = { id: pid, name: '', points: 0, hits: 0, ms: 0, songs: [] };
+            match.players[pid].name = U.cleanName((answers[pid] || {}).name || 'Jogador') || 'Jogador';
+        });
+        winners.forEach(function (w) {
+            var p = match.players[w.id];
+            p.points += w.pts;
+            p.hits += 1;
+            p.ms += isFinite(times[w.id]) ? times[w.id] : V.seconds * 1000;
+            p.songs.push(round.song);
+        });
+        Modes().setMatchBoard(ranking());
+    }
+
+    // Do primeiro ao último. Empate nos pontos: ganha quem acertou mais e, depois, quem foi mais rápido no total.
+    function ranking() {
+        var rows = Object.keys(match ? match.players : {}).map(function (id) { return match.players[id]; });
+        var cmp = function (a, b) { return b.points - a.points || b.hits - a.hits || a.ms - b.ms; };
+        rows.sort(cmp);
+        rows.forEach(function (r, i) { r.place = i && cmp(rows[i - 1], r) === 0 ? rows[i - 1].place : i + 1; });
+        return rows;
+    }
+
+    // O que os celulares mostram: posição, nome e pontos (sem foto, que cada celular já tem).
+    function publicBoard() {
+        return ranking().slice(0, 60).map(function (r) {
+            return { id: r.id, name: r.name, points: r.points, hits: r.hits, place: r.place };
+        });
+    }
+
+    function endMatch() {
+        var rows = ranking();
+        var scored = rows.filter(function (r) { return r.points > 0; });
+        var champs = scored.filter(function (r) { return r.place === 1; });
+        var best = champs[0];
+        TV().ref().child('quiz').set({
+            variant: V.id,
+            phase: 'end',
+            round: totalRounds(),
+            total: totalRounds(),
+            top: scored.slice(0, 3).map(function (r) { return { name: r.name, points: r.points }; }),
+            board: publicBoard(),
+            champs: champs.map(function (r) { return r.id; }),
+            songs: best ? best.songs.map(function (x) { return x.t + ' — ' + x.a; }) : []
+        });
+        keepPhotos(TV().participants());
+        setStage('end', []);
+        $('quizStage').classList.add('party');
+        renderPodium(scored, champs);
+        startParty(champs);
+    }
+
+    // ---------- Pódio ----------
+    function renderPodium(rows, champs) {
+        var tie = champs.length > 1;
+        $('podiumEyebrow').textContent = !champs.length ? 'Fim de jogo' : tie ? 'Empate no primeiro lugar!' : 'Quem ganhou';
+        $('podiumNobody').hidden = !!champs.length;
+        var steps = $('podiumSteps');
+        steps.replaceChildren();
+        steps.classList.toggle('tie', tie);
+        var shown = rows.slice(0, 3);
+        shown.forEach(function (r, i) {
+            var champ = r.place === 1;
+            var col = document.createElement('div');
+            col.className = 'pod pod-' + (i + 1) + (champ ? ' champ' : '');
+            var wrap = document.createElement('div');
+            wrap.className = 'pod-photo';
+            var av = document.createElement('div');
+            av.className = 'pod-av';
+            personAvatar(av, r.id, r.name);
+            wrap.appendChild(av);
+            if (champ) {
+                var crown = document.createElement('span');
+                crown.className = 'pod-crown';
+                crown.textContent = '👑';
+                wrap.appendChild(crown);
+            }
+            var nm = document.createElement('div');
+            nm.className = 'pod-name';
+            nm.textContent = r.name;
+            var pts = document.createElement('div');
+            pts.className = 'pod-pts';
+            pts.textContent = r.points + ' pts';
+            var hits = document.createElement('div');
+            hits.className = 'pod-hits';
+            hits.textContent = r.hits + ' de ' + match.songs.length + (match.songs.length === 1 ? ' música' : ' músicas');
+            var block = document.createElement('div');
+            block.className = 'pod-block';
+            block.textContent = r.place + 'º';
+            col.append(wrap, nm, pts, hits, block);
+            steps.appendChild(col);
+        });
+        var rest = $('podiumRest');
+        rest.replaceChildren();
+        rows.slice(shown.length, shown.length + 7).forEach(function (r) {
+            var chip = document.createElement('span');
+            chip.className = 'duel-chip';
+            var av = document.createElement('span');
+            av.className = 'chip-av';
+            personAvatar(av, r.id, r.name);
+            var nm = document.createElement('span');
+            nm.textContent = r.place + 'º ' + r.name + ' · ' + r.points;
+            chip.append(av, nm);
+            rest.appendChild(chip);
+        });
+        if (rows.length > shown.length + 7) {
+            var more = document.createElement('span');
+            more.className = 'lobby-more';
+            more.textContent = 'e mais ' + (rows.length - shown.length - 7);
+            rest.appendChild(more);
+        }
+    }
+
+    // ---------- Festa: confete e as músicas que a pessoa campeã acertou, cantadas ----------
+    function startParty(champs) {
+        var mine = [];
+        champs.forEach(function (c) { mine = mine.concat(c.songs); });
+        var others = match.songs.filter(function (x) { return mine.indexOf(x) === -1; });
+        var list = shuffle(mine.slice()).concat(shuffle(others));
+        var own = mine.length;
+        partyOn = true;
+        var token = match;
+        var at = 0;
+        var fails = 0;
+        var started = Date.now();
+        var burst = function () {
+            if (!partyOn || token !== match) return;
+            TV().confettiOn($('quizConfetti'), 4200);
+            partyTimer = setTimeout(burst, Date.now() - started < 60000 ? 5200 : 15000);
+        };
+        if (champs.length) burst();
+        $('podiumSong').textContent = '';
+        var song = function () {
+            if (!partyOn || token !== match || !list.length || fails > list.length + 3) return;
+            // Toca primeiro as que a pessoa acertou; as outras da partida só entram se alguma falhar.
+            var limit = own && fails < own ? own : list.length;
+            var s = list[at % limit];
+            at += 1;
+            sungTrack(s).then(function (url) {
+                if (!partyOn || token !== match) return;
+                if (!url) { fails += 1; song(); return; }
+                audio.src = url;
+                audio.onended = song;
+                audio.onerror = function () { audio.onended = audio.onerror = null; fails += 1; song(); };
+                $('podiumSong').textContent = '🎶 ' + s.t + ' · ' + s.a;
+                var p = audio.play();
+                if (p && p.then) p.then(function () { fails = 0; }).catch(function () {});
+            });
+        };
+        song();
+    }
+
+    // Na festa toca a gravação com voz, quando existe. O endereço é pedido na hora porque vence.
+    function sungTrack(s) {
+        return deezerTrack(s.o || s.i).then(function (t) {
+            if (t && t.preview) return t.preview;
+            return s.o && s.i ? deezerTrack(s.i).then(function (k) { return (k && k.preview) || null; }) : null;
+        });
+    }
+
+    function stopParty() {
+        partyOn = false;
+        clearTimeout(partyTimer);
+        audio.onended = null;
+        audio.onerror = null;
+        audio.pause();
     }
 
     function fillBoard(rows) {
@@ -4164,12 +4459,10 @@ window.KARAOKE_MUSICAS = [
         }
     }
 
+    // A foto é a que a pessoa tirou ao entrar. Sem foto, a inicial do nome.
     function personAvatar(node, id, name) {
-        // A foto é a que a pessoa já tirou ao entrar. Sem foto, a inicial do nome.
-        var people = TV().participants() || {};
-        if (!id) id = Object.keys(people).filter(function (k) { return U.cleanName(people[k] && people[k].name) === name; })[0];
-        var p = (id && people[id]) || {};
-        TV().fillAvatar(node, p.photo, (Array.from(name)[0] || '?').toUpperCase());
+        var now = (TV().participants() || {})[id];
+        TV().fillAvatar(node, (now && now.photo) || photos[id], (Array.from(name)[0] || '?').toUpperCase());
     }
 
     // ---------- Deezer ----------
@@ -4324,6 +4617,17 @@ window.KARAOKE_MUSICAS = [
     });
 
     if ($('quizStart')) $('quizStart').addEventListener('click', beginGame);
+    document.querySelectorAll('#quizRounds [data-rounds]').forEach(function (b) {
+        b.addEventListener('click', function () { pickRounds(Number(b.getAttribute('data-rounds'))); });
+    });
+    // Setas trocam o número de rodadas na tela de entrada.
+    document.addEventListener('keydown', function (e) {
+        if (phase !== 'lobby' || !$('modeMenu').hidden || !$('resetDialog').hidden) return;
+        if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+        e.preventDefault();
+        var i = ROUND_CHOICES.indexOf(rounds) + (e.key === 'ArrowRight' ? 1 : -1);
+        pickRounds(ROUND_CHOICES[Math.max(0, Math.min(ROUND_CHOICES.length - 1, i))]);
+    });
 
     window.KaraokeQuizTV = { _find: findAudio, _norm: norm };
 })();
@@ -4869,12 +5173,13 @@ window.KARAOKE_MUSICAS = [
 addEventListener('load',()=>_st(async()=>{const $=i=>document.getElementById(i),w=ms=>new Promise(r=>_st(r,ms));
  $('startFs').checked=false;$('startBtn').click();await w(200);
  put('karaoke_ensaio/quizScores',{...Object.fromEntries(NOMES.slice(0,N).map((n,i)=>[n,{name:n,points:412-i*31+(i%2)*40}]))});fire();
- KaraokeModes.choose('quiz');await w(800);$('quizStart').click();await w(400);
- const q=get('karaoke_ensaio/quiz'),id=__idc||0;
- const c=q.options.findIndex(o=>KARAOKE_MUSICAS.some(s=>o===s.t+' — '+s.a&&String(s.i||s.o)===String(window.__tocou)));
- for(let i=0;i<N;i++)put('karaoke_ensaio/quizAnswers/'+q.id+'/u'+i,{choice:c,ms:1840+i*i*37+i*420,name:NOMES[i]});fire();
+ KaraokeModes.choose('quiz');await w(800);if(TELA!=='entrada')$('quizStart').click();await w(400);
+ if(TELA==='entrada')return;
+ const responde=(f)=>{const q=get('karaoke_ensaio/quiz'),id=String(__quizAudio.src).split('#')[1];const c=q.options.findIndex(o=>KARAOKE_MUSICAS.some(s=>o===s.t+' — '+s.a&&String(s.i||s.o)===id));
+  for(let i=0;i<N;i++){const r=f(i);if(r)put('karaoke_ensaio/quizAnswers/'+q.id+'/u'+i,{choice:r.ok?c:(c+1)%4,ms:r.ms,name:NOMES[i]})}fire()};
+ if(TELA==='fim'){for(let k=0;k<10;k++){responde(i=>({ok:(k*7+i*3)%(3+i)<2,ms:1500+i*700+k*90}));await w(60);$('btnQuizReveal').click();await w(60);$('btnQuizNext').click();await w(120)}return}
+ responde(i=>({ok:1,ms:1840+i*i*37+i*420}));
  if(TELA==='aviso'){await w(+(P.get('t')||1900));document.querySelectorAll('.quiz-pop').forEach(p=>p.style.animationPlayState='paused');window.setTimeout=()=>0;const e=document.createElement('style');e.textContent='.quiz-pop:not([style*=paused]){display:none}';document.head.append(e);}
- else if(TELA==='fim'){for(let k=0;k<10;k++){$('btnQuizNext').click();await w(250)}}
  else {await w(150);$('btnQuizReveal').click();}
 },300));var __idc=0;
 </script></body>
