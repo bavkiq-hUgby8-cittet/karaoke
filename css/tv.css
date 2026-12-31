@@ -864,3 +864,105 @@ body.palco .quiz-stage.lobby ~ .mini-qr { display: none; }
     .lobby-people, .lobby-hint { display: none; }
     .lobby-side .btn-big { font-size: 1.1rem; padding: 0.5rem 1.4rem; }
 }
+
+/* Qual é a Música: aviso "Ramon já respondeu!" subindo do lado do disco, sem cobrir as opções */
+.quiz-pops { position: absolute; left: 0; top: 0; bottom: 4.2rem; width: 46%; overflow: hidden; pointer-events: none; z-index: 2; }
+.quiz-pop {
+    position: absolute; left: 4%; bottom: -5rem; max-width: 95%;
+    display: flex; align-items: center; gap: 0.6rem;
+    padding: 0.4rem 1.3rem 0.4rem 0.4rem; border-radius: 999px;
+    background: linear-gradient(135deg, var(--violet), var(--magenta));
+    box-shadow: 0 0.4rem 1.2rem rgba(255, 46, 136, 0.5);
+    font-size: 1.3rem; font-weight: 700; white-space: nowrap;
+    animation: popUp 4s linear forwards;
+}
+.quiz-pop:nth-child(even) { background: linear-gradient(135deg, #1558d6, var(--violet)); }
+.quiz-pop .pop-av { flex: none; width: 2.8rem; height: 2.8rem; border-radius: 50%; overflow: hidden; display: grid; place-items: center; background: rgba(255, 255, 255, 0.22); }
+.quiz-pop .pop-av img { width: 100%; height: 100%; object-fit: cover; }
+.quiz-pop b { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-family: var(--display); font-weight: 400; font-size: 1.6rem; line-height: 1.25; }
+.quiz-pop > span:last-child { flex: none; }
+@keyframes popUp {
+    0% { transform: translateY(0) scale(0.6); opacity: 0; }
+    8% { transform: translateY(-3.2rem) scale(1.08); opacity: 1; }
+    12% { transform: translateY(-4.8rem) scale(1); }
+    85% { opacity: 1; }
+    100% { transform: translateY(-40rem) scale(1); opacity: 0; }
+}
+
+/* Qual é a Música: placar da rodada em tela cheia, do mais rápido ao mais lento */
+.quiz-board { display: none; }
+.quiz-stage.ranking { padding: 2.5% 4% 2%; }
+.quiz-stage.ranking .quiz-body, .quiz-stage.ranking .quiz-timer, .quiz-stage.ranking .quiz-answered, .quiz-stage.ranking .quiz-tag { display: none; }
+.quiz-stage.ranking .quiz-bottom { margin: 0; }
+.quiz-stage.ranking .quiz-board { min-height: 0; display: flex; flex-direction: column; gap: 0.7rem; padding-top: 0.7rem; }
+.board-head { display: flex; align-items: center; gap: 1rem; }
+.board-cover { flex: none; width: 5.4rem; height: 5.4rem; border-radius: 0.8rem; object-fit: cover; box-shadow: 0 0.4rem 1.2rem rgba(0, 0, 0, 0.5); }
+.board-letter b { width: 3.4rem; height: 3.4rem; border-radius: 0.8rem; display: grid; place-items: center; font-family: var(--display); font-weight: 400; font-size: 2.1rem; }
+.board-song { min-width: 0; }
+.board-song > div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.board-song .quiz-answer { font-size: 2.5rem; line-height: 1.2; }
+.board-line { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; font-size: 1.4rem; font-weight: 800; color: var(--mint); }
+.board-title { font-family: var(--display); font-weight: 400; font-size: 2.1rem; line-height: 1.1; color: #fff; text-shadow: 0 0.12em 0 #5b1aa8; }
+.board-list { flex: 1; min-height: 0; list-style: none; display: grid; gap: 0.6rem 0.9rem; }
+.board-list.c1 { grid-template-rows: repeat(5, minmax(0, 1fr)); }
+.board-list.c2 { grid-template-rows: repeat(5, minmax(0, 1fr)); grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
+.board-list.c3 { grid-template-rows: repeat(6, minmax(0, 1fr)); grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 0.5rem 0.7rem; }
+.board-row {
+    min-width: 0; min-height: 0; display: flex; align-items: center; gap: 0.9rem;
+    padding: 0 1.2rem 0 0.9rem; border-radius: 1rem;
+    background: rgba(255, 255, 255, 0.1); border: 0.12rem solid var(--line);
+    animation: slideIn 0.45s ease both;
+}
+.board-pos { flex: none; min-width: 3.4rem; font-family: var(--display); font-weight: 400; font-size: 2.3rem; line-height: 1; }
+.board-av { flex: none; width: 3.1rem; height: 3.1rem; border-radius: 50%; overflow: hidden; display: grid; place-items: center; font-size: 1.6rem; background: linear-gradient(135deg, var(--violet), var(--magenta)); }
+.board-av img { width: 100%; height: 100%; object-fit: cover; }
+.board-name { flex: 1; min-width: 0; font-family: var(--display); font-size: 2.3rem; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.board-time { flex: none; font-size: 1.9rem; font-weight: 800; }
+.board-pts { flex: none; min-width: 5rem; text-align: right; font-family: var(--display); font-size: 2rem; color: var(--gold); }
+.board-row.top-1 { color: #2a0a00; border-color: #fff1b8; background: linear-gradient(100deg, #fff1b8, var(--gold) 45%, var(--orange)); box-shadow: 0 0 1.8rem rgba(255, 200, 61, 0.6); }
+.board-row.top-2 { color: #1c1440; border-color: #fff; background: linear-gradient(100deg, #ffffff, #c3c3ea); }
+.board-row.top-3 { color: #2a0a00; border-color: #ffd3a8; background: linear-gradient(100deg, #ffd3a8, #d98a4a); }
+.board-row.top .board-pts { color: inherit; }
+.c2 .board-row { gap: 0.6rem; padding: 0 0.9rem 0 0.7rem; }
+.c2 .board-pos { font-size: 1.9rem; min-width: 2.9rem; } .c2 .board-av { width: 2.7rem; height: 2.7rem; }
+.c2 .board-name { font-size: 1.7rem; } .c2 .board-time { font-size: 1.4rem; } .c2 .board-pts { font-size: 1.5rem; min-width: 3.4rem; }
+.c3 .board-row { gap: 0.45rem; padding: 0 0.7rem 0 0.6rem; }
+.c3 .board-pos { font-size: 1.5rem; min-width: 2.3rem; } .c3 .board-av { width: 2.1rem; height: 2.1rem; font-size: 1.15rem; }
+.c3 .board-name { font-size: 1.45rem; } .c3 .board-time { font-size: 1.2rem; } .c3 .board-pts { display: none; }
+.board-row.board-more { justify-content: center; font-size: 1.4rem; font-weight: 800; color: var(--text-soft); }
+.board-list.none { place-items: center; }
+.board-none { font-family: var(--display); font-size: 3.2rem; text-align: center; animation: rise 0.5s ease both; }
+/* Fim da partida: mesmo placar, sem o nome da música, com os pontos em destaque */
+.final-board .board-head { display: none; }
+.final-board .board-line { font-size: 1.1rem; }
+.final-board .board-title { font-size: 2.8rem; }
+.final-board .c3 .board-pts { display: block; font-size: 1.2rem; min-width: 0; }
+.board-av { font-family: var(--display); color: #fff; }
+
+/* Coluna da direita no Qual é a Música: o placar geral ocupa o espaço da fila do karaokê */
+@media (min-width: 761px) and (min-aspect-ratio: 4/5) {
+    body.mode-quiz .rail { grid-template-rows: auto minmax(0, 1fr); }
+    body.mode-quiz .queue-panel { display: none; }
+    body.mode-quiz .score-panel .panel-head h2 { font-size: 1.8rem; }
+    body.mode-quiz .scoreboard { gap: 0.35rem; }
+    body.mode-quiz .score-item { gap: 0.6rem; padding: 0.12rem 0.7rem; }
+    body.mode-quiz .score-item .rank { width: 2rem; height: 2rem; font-size: 1.05rem; }
+    body.mode-quiz .score-item .name { font-size: 1.3rem; font-weight: 800; }
+    body.mode-quiz .score-item .pts { font-size: 1.25rem; white-space: nowrap; }
+    body.mode-quiz .score-item:nth-child(-n+3) { padding-top: 0.3rem; padding-bottom: 0.3rem; background: rgba(255, 200, 61, 0.16); }
+    body.mode-quiz .score-item:nth-child(-n+3) .rank { background: none; font-size: 1.7rem; }
+    body.mode-quiz .score-item:nth-child(-n+3) .name { font-size: 1.5rem; }
+}
+@media (prefers-reduced-motion: reduce) { .quiz-pop { bottom: 3rem; } }
+@media (max-width: 760px), (max-aspect-ratio: 4/5) {
+    .quiz-pop { font-size: 0.7rem; padding: 0.2rem 0.7rem 0.2rem 0.2rem; }
+    .quiz-pop b { font-size: 0.85rem; } .quiz-pop .pop-av { width: 1.5rem; height: 1.5rem; font-size: 0.8rem; }
+    .quiz-stage.ranking .quiz-board { gap: 0.25rem; padding-top: 0.2rem; }
+    .board-cover, .board-letter { display: none; }
+    .board-song .quiz-answer, .board-title { font-size: 0.95rem; } .board-song .quiz-artist, .board-line { font-size: 0.7rem; }
+    .board-list.board-list { gap: 0.2rem 0.3rem; }
+    .board-list .board-row { gap: 0.3rem; padding: 0 0.4rem; border-radius: 0.4rem; }
+    .board-list .board-pos, .board-list .board-name, .board-list .board-time, .board-list .board-pts { font-size: 0.75rem; min-width: 0; }
+    .board-list .board-name { min-width: 0; } .board-list .board-av { display: none; }
+    .board-none { font-size: 1.2rem; }
+}

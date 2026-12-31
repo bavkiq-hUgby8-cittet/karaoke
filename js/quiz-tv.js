@@ -7,13 +7,14 @@
     var U = window.KaraokeUtil;
     var SONGS = (window.KARAOKE_MUSICAS || []).filter(function (x) { return x.i || x.o; });
     var ROUNDS = 10;
-    var NIGHT_MS = 12 * 60 * 60 * 1000;   // "mesma noite": não repete por 12 horas
-    var played = {};
+    var played = {};           // músicas que já tocaram nesta sala: não voltam até alguém tocar em Repetir músicas
     var REVEAL_SECONDS = 9;
     var LOBBY_MAX = 12;
+    var BOARD_MAX = 18;
+    var POP_GAP = 450;         // espaço entre dois avisos de "já respondeu"
 
     var VARIANTS = {
-        quiz: { id: 'quiz', name: 'Qual é a Música', icon: '🎵', audio: true, lobby: true, seconds: 25, question: 'Qual é a música?' },
+        quiz: { id: 'quiz', name: 'Qual é a Música', icon: '🎵', audio: true, lobby: true, board: true, seconds: 25, question: 'Qual é a música?' },
         artist: { id: 'artist', name: 'Quem Canta Essa', icon: '🎙️', audio: true, seconds: 25, question: 'Quem canta essa?' },
         hum: { id: 'hum', name: 'Cantarola', icon: '🎶', audio: false, seconds: 40, question: 'Que música é essa?' }
     };
@@ -22,11 +23,14 @@
     var deck = [];
     var roundNo = 0;
     var round = null;
-    var phase = 'idle';        // idle | lobby | loading | playing | reveal | end
+    var phase = 'idle';        // idle | lobby | loading | playing | reveal | end | empty
     var tickTimer = null;
     var phaseTimer = null;
     var answers = {};
     var answersRef = null;
+    var popSeen = {};          // quem já teve o aviso nesta rodada
+    var popQueue = [];
+    var popTimer = null;
     var hummerOrder = [];
     var lobbyRef = null;
     var lobbyCb = null;
@@ -51,16 +55,28 @@
         TV().ref().update({ mode: V.id, quiz: null });
         Modes().renderGameScores();
         var variant = V;
-        // A sala lembra as músicas que já tocaram hoje para não repetir.
+        // A sala lembra as músicas que já tocaram para não repetir. A TV guarda uma cópia,
+        // que vale se a internet falhar ou se o Reset apagar a sala.
+        played = localPlayed();
         var ready = new Promise(function (resolve) {
             var guard = setTimeout(resolve, 3000);
             var done = function () { clearTimeout(guard); resolve(); };
             TV().ref().child('played').once('value').then(function (snap) {
-                played = snap.val() || {};
+                var saved = snap.val() || {};
+                Object.keys(played).forEach(function (k) {
+                    if (!saved[k]) { saved[k] = played[k]; TV().ref().child('played/' + k).set(played[k]); }
+                });
+                played = saved;
+                saveLocal();
                 done();
             }).catch(done);
         });
-        if (V.lobby) { lobbyReady = ready; openLobby(); return; }
+        if (V.lobby) {
+            lobbyReady = ready;
+            openLobby();
+            ready.then(renderLeft);
+            return;
+        }
         ready.then(function () { if (V === variant && phase === 'idle') { deck = freshDeck(); next(); } });
     }
 
@@ -133,26 +149,50 @@
         return (song.t + '~' + song.a).replace(/[.#$[\]\/]/g, '').slice(0, 140);
     }
 
-    function wasPlayed(song) {
-        var at = Number(played[songKey(song)]) || 0;
-        return at && Date.now() - at < NIGHT_MS;
+    function localPlayed() {
+        try { return JSON.parse(localStorage.getItem(U.storageKey('played'))) || {}; } catch (e) { return {}; }
     }
 
-    function freshDeck() {
-        var left = SONGS.filter(function (s) { return !wasPlayed(s); });
-        if (left.length < ROUNDS) {
-            // Tocou quase tudo: começa a lista de novo.
-            played = {};
-            TV().ref().child('played').remove();
-            left = SONGS.slice();
-        }
-        return shuffle(left);
+    function saveLocal() {
+        try { localStorage.setItem(U.storageKey('played'), JSON.stringify(played)); } catch (e) {}
     }
+
+    function wasPlayed(song) { return !!played[songKey(song)]; }
+
+    function songsLeft() { return SONGS.filter(function (s) { return !wasPlayed(s); }); }
+
+    function freshDeck() { return shuffle(songsLeft()); }
 
     function markPlayed(song) {
         var key = songKey(song);
         played[key] = Date.now();
+        saveLocal();
         TV().ref().child('played/' + key).set(played[key]);
+    }
+
+    function renderLeft() {
+        if (phase !== 'lobby') return;
+        var n = songsLeft().length;
+        $('quizLobbyLeft').textContent = !n ? 'Todas as músicas já tocaram.'
+            : n === 1 ? 'Só 1 música ainda não tocou.' : n + ' músicas ainda não tocaram.';
+    }
+
+    // Acabaram as músicas novas: a TV avisa e para. Só repete se alguém mandar.
+    function runOut() {
+        phase = 'empty';
+        TV().ref().child('quiz').remove();
+        roundNo = Math.max(0, roundNo - 1);
+        buttons();
+        setStage('message', 'Todas as ' + SONGS.length + ' músicas já tocaram! Para não repetir, o jogo parou aqui.');
+    }
+
+    function repeatSongs() {
+        played = {};
+        saveLocal();
+        TV().ref().child('played').remove();
+        deck = freshDeck();
+        phase = 'idle';
+        next();
     }
 
     function stop() {
@@ -160,6 +200,8 @@
         audio.pause();
         closeLobby();
         if (answersRef) answersRef.off();
+        clearPops();
+        $('quizStage').classList.remove('ranking', 'final-board');
         $('quizStage').hidden = true;
         phase = 'idle';
         V = null;
@@ -174,12 +216,14 @@
         if (phase === 'lobby') Modes().setButtons({ label: 'Iniciar', icon: '▶' }, null);
         else if (phase === 'playing') Modes().setButtons({ label: 'Pular música', icon: '⏭' }, { label: 'Revelar', icon: '👀' });
         else if (phase === 'end') Modes().setButtons({ label: 'Jogar de novo', icon: '🔁' }, null);
+        else if (phase === 'empty') Modes().setButtons({ label: 'Ver placar', icon: '🏆' }, { label: 'Repetir músicas', icon: '🔁' });
         else Modes().setButtons({ label: 'Próxima música', icon: '⏭' }, null);
     }
 
     function next() {
         if (!V || phase === 'loading') return;
         if (phase === 'lobby') { beginGame(); return; }
+        if (phase === 'empty') { clearTimers(); finish(); return; }
         if (phase === 'end') roundNo = 0;
         clearTimers();
         audio.pause();
@@ -193,15 +237,13 @@
 
     function pickSong() {
         while (deck.length && wasPlayed(deck[0])) deck.shift();
-        if (!deck.length) deck = freshDeck();
-        var song = deck.shift();
-        markPlayed(song);
-        return song;
+        return deck.shift() || null;
     }
 
     function loadRound(tries) {
         var song = pickSong();
         var variant = V;
+        if (!song) { runOut(); return; }
         audioById(song).then(function (found) {
             if (V !== variant) return;
             if (!found) {
@@ -230,9 +272,11 @@
         }
         hummerOrder = hummerOrder.filter(function (id) { return ids.indexOf(id) !== -1; });
         if (!hummerOrder.length) hummerOrder = shuffle(ids.slice());
+        var song = pickSong();
+        if (!song) { runOut(); return; }
         var hid = hummerOrder.shift();
         var p = people[hid] || {};
-        startRound(pickSong(), null, { id: hid, name: U.cleanName(p.name || 'Alguém') || 'Alguém', photo: U.safeDataImage(p.photo) || null });
+        startRound(song, null, { id: hid, name: U.cleanName(p.name || 'Alguém') || 'Alguém', photo: U.safeDataImage(p.photo) || null });
     }
 
     function buildOptions(song) {
@@ -245,8 +289,10 @@
             return { items: artists.map(function (a) { return { t: a, a: '' }; }), correct: artists.indexOf(song.a) };
         }
         var opts = [song];
-        shuffle(SONGS.filter(function (s) { return s !== song && s.t !== song.t; })).forEach(function (s) {
-            if (opts.length < 4) opts.push(s);
+        // As erradas saem primeiro das que ainda não tocaram: assim ninguém elimina opção de memória.
+        var others = shuffle(SONGS.filter(function (s) { return s !== song && norm(s.t) !== norm(song.t); }));
+        others.filter(function (s) { return !wasPlayed(s); }).concat(others.filter(wasPlayed)).forEach(function (s) {
+            if (opts.length < 4 && opts.every(function (o) { return norm(o.t) !== norm(s.t); })) opts.push(s);
         });
         opts = shuffle(opts);
         return { items: opts, correct: opts.indexOf(song) };
@@ -265,9 +311,11 @@
             hummer: hummer
         };
         answers = {};
+        clearPops();
         var go = function () {
             if (!V || !round) return;
             round.startAt = Date.now();
+            markPlayed(song);   // só conta como tocada quando o som começou
             phase = 'playing';
             buttons();
             setStage('playing');
@@ -318,7 +366,60 @@
             if (round && round.hummer) delete answers[round.hummer.id];
             var n = Object.keys(answers).length;
             $('quizAnswered').textContent = n + (n === 1 ? ' resposta' : ' respostas');
+            announceAnswers();
         });
+    }
+
+    // ---------- "Ramon já respondeu!": sobe na TV na hora do toque, sem dizer se acertou ----------
+    function announceAnswers() {
+        if (!V || !V.board || phase !== 'playing') return;
+        Object.keys(answers).filter(function (pid) { return !popSeen[pid]; }).sort(function (a, b) {
+            return answerMs(answers[a]) - answerMs(answers[b]);
+        }).forEach(function (pid) {
+            popSeen[pid] = true;
+            popQueue.push(pid);
+        });
+        if (!popTimer) nextPop();
+    }
+
+    function nextPop() {
+        popTimer = null;
+        if (phase !== 'playing' || !popQueue.length) return;
+        showPop(popQueue.shift());
+        // Muita gente junto: um atrás do outro, mais depressa se a rodada estiver acabando.
+        var left = V.seconds * 1000 - (Date.now() - round.startAt) - 1000;
+        var gap = Math.max(120, Math.min(POP_GAP, left / (popQueue.length + 1)));
+        popTimer = setTimeout(nextPop, gap);
+    }
+
+    function showPop(pid) {
+        var a = answers[pid] || {};
+        var p = (TV().participants() || {})[pid] || {};
+        var pop = document.createElement('div');
+        pop.className = 'quiz-pop';
+        var av = document.createElement('span');
+        av.className = 'pop-av';
+        var nm = document.createElement('b');
+        nm.textContent = U.cleanName(a.name || p.name) || 'Alguém';
+        personAvatar(av, pid, nm.textContent);
+        var tx = document.createElement('span');
+        tx.textContent = 'já respondeu!';
+        pop.append(av, nm, tx);
+        $('quizPops').appendChild(pop);
+        setTimeout(function () { pop.remove(); }, 4000);
+    }
+
+    function clearPops() {
+        clearTimeout(popTimer);
+        popTimer = null;
+        popQueue = [];
+        popSeen = {};
+        $('quizPops').replaceChildren();
+    }
+
+    function answerMs(a) {
+        var ms = Number(a && a.ms);
+        return ms > 0 ? ms : Infinity;
     }
 
     function tick() {
@@ -332,11 +433,14 @@
 
     function reveal() {
         if (!V || phase === 'lobby') return;
+        if (phase === 'empty') { repeatSongs(); return; }
         if (phase !== 'playing' || !round) { next(); return; }
         phase = 'reveal';
         clearTimers();
         var r = round;
         var winners = [];
+        var times = {};
+        clearPops();
         Object.keys(answers).forEach(function (pid) {
             if (r.hummer && pid === r.hummer.id) return;
             var a = answers[pid] || {};
@@ -344,8 +448,9 @@
             var secs = Math.max(0, Math.min(V.seconds, (Number(a.ms) || V.seconds * 1000) / 1000));
             var pts = Math.round(100 - 50 * (secs / V.seconds));
             winners.push({ id: pid, name: U.cleanName(a.name || 'Jogador') || 'Jogador', pts: pts });
+            times[pid] = answerMs(a);
         });
-        winners.sort(function (a, b) { return b.pts - a.pts; });
+        winners.sort(function (a, b) { return b.pts - a.pts || (times[a.id] === times[b.id] ? 0 : times[a.id] - times[b.id]); });
         winners.forEach(function (w) { Modes().addPoints(w.name, w.pts); });
         var hummerPts = 0;
         if (r.hummer) {
@@ -362,7 +467,7 @@
             winners: winners.slice(0, 20)
         });
         buttons();
-        setStage('reveal', { winners: winners, hummerPts: hummerPts });
+        setStage('reveal', { winners: winners, times: times, hummerPts: hummerPts });
         if (winners.length) TV().confetti(2500);
         phaseTimer = setTimeout(function () {
             if (V && phase === 'reveal') next();
@@ -398,6 +503,7 @@
         $('quizEq').classList.remove('on');
         vinyl.classList.remove('spin');
         rev.hidden = true;
+        $('quizStage').classList.remove('ranking', 'final-board');
         opts.replaceChildren();
         var prefix = V ? V.icon + ' ' + V.name + ' · ' : '';
         $('quizRound').textContent = prefix + 'Rodada ' + Math.min(ROUNDS, Math.max(1, roundNo)) + ' de ' + ROUNDS;
@@ -430,6 +536,7 @@
                 opts.appendChild(li0);
             }
             $('quizAnswered').textContent = 'Jogar de novo começa outra partida';
+            if (V.board && rows.length) renderFinalBoard(rows);
             return;
         }
         $('quizQuestion').textContent = kind === 'reveal' ? 'Era essa!' : questionText();
@@ -481,6 +588,89 @@
         if (round.hummer && data && data.hummerPts) line += '  ·  ' + round.hummer.name + ' +' + data.hummerPts + ' por cantarolar';
         $('quizWinners').textContent = line;
         $('quizTimerFill').style.width = '0%';
+        if (V.board) renderBoard(winners, (data && data.times) || {});
+    }
+
+    // Placar da rodada: quem acertou, do mais rápido ao mais lento, ocupando a tela toda.
+    function renderBoard(winners, times) {
+        $('quizStage').classList.add('ranking');
+        var cover = $('boardCover');
+        cover.hidden = !round.cover;
+        if (round.cover) cover.src = round.cover;
+        var letter = $('boardLetter');
+        letter.className = 'board-letter opt-' + round.correct;
+        letter.firstElementChild.textContent = 'ABCD'[round.correct];
+        $('boardSong').textContent = round.song.t;
+        $('boardArtist').textContent = round.song.a;
+        var n = winners.length;
+        $('boardTitle').textContent = !n ? '' : (n === 1 ? 'Só uma pessoa acertou!' : '⚡ Os mais rápidos');
+        $('boardCount').textContent = n > 1 ? n + ' acertaram' : '';
+        var list = $('boardList');
+        list.replaceChildren();
+        if (!n) {
+            list.className = 'board-list none';
+            var no = document.createElement('li');
+            no.className = 'board-none';
+            no.textContent = '😅 Ninguém acertou essa!';
+            list.appendChild(no);
+            return;
+        }
+        fillBoard(winners.map(function (w) {
+            var ms = times[w.id];
+            return { id: w.id, name: w.name, time: isFinite(ms) ? (Math.min(V.seconds * 1000, ms) / 1000).toFixed(1).replace('.', ',') + ' s' : '', pts: '+' + w.pts };
+        }));
+    }
+
+    // Fim da partida: o placar geral no mesmo formato grande.
+    function renderFinalBoard(rows) {
+        $('quizStage').classList.add('ranking', 'final-board');
+        $('boardTitle').textContent = '🏆 Placar dos jogos';
+        $('boardCount').textContent = 'Jogar de novo começa outra partida';
+        fillBoard(rows.map(function (row) { return { name: row.name, time: '', pts: row.points + ' pts' }; }));
+    }
+
+    function fillBoard(rows) {
+        var n = rows.length;
+        var list = $('boardList');
+        list.replaceChildren();
+        list.className = 'board-list ' + (n <= 5 ? 'c1' : n <= 10 ? 'c2' : 'c3');
+        var shown = n > BOARD_MAX ? BOARD_MAX - 1 : n;
+        rows.slice(0, shown).forEach(function (row, i) {
+            var li = document.createElement('li');
+            li.className = 'board-row' + (i < 3 ? ' top top-' + (i + 1) : '');
+            li.style.animationDelay = (0.15 + i * 0.12) + 's';
+            var pos = document.createElement('b');
+            pos.className = 'board-pos';
+            pos.textContent = (i + 1) + 'º';
+            var av = document.createElement('span');
+            av.className = 'board-av';
+            personAvatar(av, row.id, row.name);
+            var nm = document.createElement('span');
+            nm.className = 'board-name';
+            nm.textContent = row.name;
+            var tm = document.createElement('span');
+            tm.className = 'board-time';
+            tm.textContent = row.time;
+            var pts = document.createElement('span');
+            pts.className = 'board-pts';
+            pts.textContent = row.pts;
+            li.append(pos, av, nm, tm, pts);
+            list.appendChild(li);
+        });
+        if (n > shown) {
+            var more = document.createElement('li');
+            more.className = 'board-row board-more';
+            more.textContent = 'e mais ' + (n - shown);
+            list.appendChild(more);
+        }
+    }
+
+    function personAvatar(node, id, name) {
+        // A foto é a que a pessoa já tirou ao entrar. Sem foto, a inicial do nome.
+        var people = TV().participants() || {};
+        if (!id) id = Object.keys(people).filter(function (k) { return U.cleanName(people[k] && people[k].name) === name; })[0];
+        var p = (id && people[id]) || {};
+        TV().fillAvatar(node, p.photo, (Array.from(name)[0] || '?').toUpperCase());
     }
 
     // ---------- Deezer ----------

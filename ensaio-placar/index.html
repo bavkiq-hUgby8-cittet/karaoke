@@ -878,20 +878,20 @@ body.palco .quiz-stage.lobby ~ .mini-qr { display: none; }
 }
 
 /* Qual é a Música: aviso "Ramon já respondeu!" subindo do lado do disco, sem cobrir as opções */
-.quiz-pops { position: absolute; left: 0; top: 0; bottom: 0; width: 45%; overflow: hidden; pointer-events: none; z-index: 2; }
+.quiz-pops { position: absolute; left: 0; top: 0; bottom: 4.2rem; width: 46%; overflow: hidden; pointer-events: none; z-index: 2; }
 .quiz-pop {
-    position: absolute; left: 6%; bottom: -5rem; max-width: 92%;
+    position: absolute; left: 4%; bottom: -5rem; max-width: 95%;
     display: flex; align-items: center; gap: 0.6rem;
     padding: 0.4rem 1.3rem 0.4rem 0.4rem; border-radius: 999px;
     background: linear-gradient(135deg, var(--violet), var(--magenta));
     box-shadow: 0 0.4rem 1.2rem rgba(255, 46, 136, 0.5);
-    font-size: 1.4rem; font-weight: 700; white-space: nowrap;
+    font-size: 1.3rem; font-weight: 700; white-space: nowrap;
     animation: popUp 4s linear forwards;
 }
 .quiz-pop:nth-child(even) { background: linear-gradient(135deg, #1558d6, var(--violet)); }
 .quiz-pop .pop-av { flex: none; width: 2.8rem; height: 2.8rem; border-radius: 50%; overflow: hidden; display: grid; place-items: center; background: rgba(255, 255, 255, 0.22); }
 .quiz-pop .pop-av img { width: 100%; height: 100%; object-fit: cover; }
-.quiz-pop b { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-family: var(--display); font-weight: 400; font-size: 1.7rem; line-height: 1.25; }
+.quiz-pop b { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-family: var(--display); font-weight: 400; font-size: 1.6rem; line-height: 1.25; }
 .quiz-pop > span:last-child { flex: none; }
 @keyframes popUp {
     0% { transform: translateY(0) scale(0.6); opacity: 0; }
@@ -4873,7 +4873,7 @@ addEventListener('load',()=>_st(async()=>{const $=i=>document.getElementById(i),
  const q=get('karaoke_ensaio/quiz'),id=__idc||0;
  const c=q.options.findIndex(o=>KARAOKE_MUSICAS.some(s=>o===s.t+' — '+s.a&&String(s.i||s.o)===String(window.__tocou)));
  for(let i=0;i<N;i++)put('karaoke_ensaio/quizAnswers/'+q.id+'/u'+i,{choice:c,ms:1840+i*i*37+i*420,name:NOMES[i]});fire();
- if(TELA==='aviso'){await w(+(P.get('t')||1900));document.querySelectorAll('.quiz-pop').forEach(p=>p.style.animationPlayState='paused');}
+ if(TELA==='aviso'){await w(+(P.get('t')||1900));document.querySelectorAll('.quiz-pop').forEach(p=>p.style.animationPlayState='paused');window.setTimeout=()=>0;const e=document.createElement('style');e.textContent='.quiz-pop:not([style*=paused]){display:none}';document.head.append(e);}
  else if(TELA==='fim'){for(let k=0;k<10;k++){$('btnQuizNext').click();await w(250)}}
  else {await w(150);$('btnQuizReveal').click();}
 },300));var __idc=0;
