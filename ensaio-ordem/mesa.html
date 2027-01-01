@@ -1,7 +1,7 @@
 <!DOCTYPE html><html lang="pt-BR"><head><meta charset="UTF-8"><meta name="robots" content="noindex"><title>Ensaio da ordem</title><style>body{font:16px sans-serif;margin:8px}iframe{border:1px solid #888}#f{display:flex;gap:6px}pre{font-size:15px;white-space:pre-wrap}</style></head><body>
 <button id="go">Começar o ensaio</button><pre id="log"></pre><div id="f"></div><script>
 const S='ensaio-placar-31',wait=ms=>new Promise(r=>setTimeout(r,ms)),log=t=>{document.getElementById('log').textContent+=t+'\n'};
-const quadro=(src,w)=>new Promise(r=>{const f=document.createElement('iframe');f.src=src+'?sala='+S;f.width=w;f.height=560;f.allow='autoplay';f.onload=()=>r(f.contentWindow);document.getElementById('f').append(f)});
+const quadro=(src,w)=>new Promise(r=>{const f=document.createElement('iframe');f.src=src+'?sala='+S+'&v=4';f.width=w;f.height=560;f.allow='autoplay';f.onload=()=>r(f.contentWindow);document.getElementById('f').append(f)});
 const ate=async(c,ms=20000)=>{const t=Date.now();while(!c()){if(Date.now()-t>ms)throw Error('demorou: '+c);await wait(10)}};const $=(w,i)=>w.document.getElementById(i);
 document.getElementById('go').onclick=async()=>{document.getElementById('go').disabled=true;try{
  Object.keys(localStorage).filter(k=>/ensaio-placar-31/.test(k)&&/id|name|photo/.test(k)).forEach(k=>localStorage.removeItem(k));
