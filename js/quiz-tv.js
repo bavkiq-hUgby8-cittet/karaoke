@@ -49,6 +49,9 @@
     var phaseTimer = null;
     var answers = {};
     var answersRef = null;
+    var arrivedAt = {};        // quando cada resposta chegou na TV, em ms desde o começo da música
+    var relogio = null;        // hora comum da sala (js/relogio.js)
+    var GRACE = 1200;          // espera depois do fim do tempo: quem tocou a tempo com internet lenta ainda entra
     var popSeen = {};          // quem já teve o aviso nesta rodada
     var popQueue = [];
     var popTimer = null;
@@ -77,6 +80,8 @@
         photos = {};
         rounds = savedRounds();
         TV().ref().update({ mode: V.id, quiz: null });
+        if (!relogio) relogio = window.KaraokeRelogio.criar(TV().ref().child('relogio').push(), firebase.database.ServerValue.TIMESTAMP, TV().serverOffset);
+        relogio.medir(5);
         Modes().renderGameScores();
         var variant = V;
         // A sala lembra as músicas que já tocaram para não repetir. A TV guarda uma cópia,
@@ -395,10 +400,12 @@
             hummer: hummer
         };
         answers = {};
+        arrivedAt = {};
         clearPops();
         var go = function () {
             if (!V || !round) return;
             round.startAt = Date.now();
+            round.t0 = Math.round(relogio.agora());
             markPlayed(song);   // só conta como tocada quando o som começou
             phase = 'playing';
             buttons();
@@ -412,7 +419,8 @@
                 seconds: V.seconds,
                 question: questionText(),
                 options: round.options.map(function (o) { return o.a ? o.t + ' — ' + o.a : o.t; }),
-                startedAt: round.startAt
+                startedAt: round.startAt,
+                t0: round.t0      // começo da música pela hora comum: todos os celulares contam daqui
             };
             if (V.board) {
                 keepPhotos(TV().participants());
@@ -477,6 +485,7 @@
         answersRef.on('value', function (snap) {
             answers = snap.val() || {};
             if (round && round.hummer) delete answers[round.hummer.id];
+            Object.keys(answers).forEach(function (pid) { if (!(pid in arrivedAt)) arrivedAt[pid] = Date.now() - round.startAt; });
             var n = Object.keys(answers).length;
             $('quizAnswered').textContent = n + (n === 1 ? ' resposta' : ' respostas');
             announceAnswers();
@@ -487,11 +496,13 @@
     function announceAnswers() {
         if (!V || !V.board || phase !== 'playing') return;
         Object.keys(answers).filter(function (pid) { return !popSeen[pid]; }).sort(function (a, b) {
-            return answerMs(answers[a]) - answerMs(answers[b]);
+            return answerMs(a) - answerMs(b);
         }).forEach(function (pid) {
             popSeen[pid] = true;
             popQueue.push(pid);
         });
+        // Quem tocou antes passa na frente, mesmo que a resposta tenha chegado depois.
+        popQueue.sort(function (a, b) { return answerMs(a) - answerMs(b); });
         if (!popTimer) nextPop();
     }
 
@@ -530,9 +541,17 @@
         $('quizPops').replaceChildren();
     }
 
-    function answerMs(a) {
-        var ms = Number(a && a.ms);
-        return ms > 0 ? ms : Infinity;
+    // Tempo do toque, em ms desde que a música começou, na mesma hora para todos.
+    // Ninguém pode ter tocado depois de a resposta chegar ao servidor: esse é o limite.
+    // Celular com a página antiga aberta conta do jeito errado: para ele vale a chegada na TV.
+    function answerMs(pid) {
+        var a = answers[pid];
+        if (!a) return Infinity;
+        var came = isFinite(arrivedAt[pid]) ? arrivedAt[pid] : Infinity;
+        if (!a.real) return Math.max(1, came);
+        var ms = Number(a.ms);
+        var limit = Number(a.at) > 0 ? Number(a.at) - round.t0 : came;
+        return Math.max(1, Math.min(ms > 0 ? ms : Infinity, Math.max(1, limit)));
     }
 
     function tick() {
@@ -541,7 +560,7 @@
         var left = Math.max(0, V.seconds - elapsed);
         $('quizTimerFill').style.width = (100 * left / V.seconds) + '%';
         $('quizTimerFill').classList.toggle('urgent', left <= 5);
-        if (left <= 0) reveal();
+        if (elapsed * 1000 >= V.seconds * 1000 + GRACE) reveal();
     }
 
     function reveal() {
@@ -550,6 +569,7 @@
         if (phase === 'empty') { repeatSongs(); return; }
         if (phase !== 'playing' || !round) { next(); return; }
         phase = 'reveal';
+        relogio.medir(2);
         clearTimers();
         var r = round;
         var winners = [];
@@ -559,10 +579,10 @@
             if (r.hummer && pid === r.hummer.id) return;
             var a = answers[pid] || {};
             if (Number(a.choice) !== r.correct) return;
-            var secs = Math.max(0, Math.min(V.seconds, (Number(a.ms) || V.seconds * 1000) / 1000));
+            var secs = Math.max(0, Math.min(V.seconds, answerMs(pid) / 1000));
             var pts = Math.round(100 - 50 * (secs / V.seconds));
             winners.push({ id: pid, name: U.cleanName(a.name || 'Jogador') || 'Jogador', pts: pts });
-            times[pid] = answerMs(a);
+            times[pid] = answerMs(pid);
         });
         winners.sort(function (a, b) { return b.pts - a.pts || (times[a.id] === times[b.id] ? 0 : times[a.id] - times[b.id]); });
         winners.forEach(function (w) { Modes().addPoints(w.name, w.pts); });
@@ -733,7 +753,7 @@
         }
         fillBoard(winners.map(function (w) {
             var ms = times[w.id];
-            return { id: w.id, name: w.name, time: isFinite(ms) ? (Math.min(V.seconds * 1000, ms) / 1000).toFixed(1).replace('.', ',') + ' s' : '', pts: '+' + w.pts };
+            return { id: w.id, name: w.name, time: isFinite(ms) ? (Math.min(V.seconds * 1000, ms) / 1000).toFixed(2).replace('.', ',') + ' s' : '', pts: '+' + w.pts };
         }));
     }
 

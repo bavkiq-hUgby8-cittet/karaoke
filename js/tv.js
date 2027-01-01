@@ -1451,6 +1451,7 @@
 
     window.KaraokeTV = {
         ref: function () { return gameRef; },
+        serverOffset: function () { return serverOffset; },
         pauseVideo: function () { pauseVideo(); },
         fillAvatar: fillAvatar,
         confetti: function (ms) { confetti(document.getElementById('confetti'), ms); },
