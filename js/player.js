@@ -1466,6 +1466,7 @@
         }
         card.hidden = false;
         quizState.last = q;
+        if (q.phase !== 'playing' || q.id !== quizState.id) showTap(0, '');
         renderQuizBoard(q);
         document.getElementById('qVideoBtn').hidden = true;
         var opts = document.getElementById('qOptions');
@@ -1665,6 +1666,7 @@
         quizState.id = null;
         quizState.last = null;
         quizState.hummer = false;
+        showTap(0, '');
         document.getElementById('qRound').textContent = 'Esperando a turma';
         document.getElementById('qTimer').textContent = '';
         document.getElementById('qTitle').textContent = '🎵 Você já entrou!';
@@ -1698,17 +1700,16 @@
         return Date.now() - quizState.seenAt;
     }
 
-    // Diz na hora que o toque foi registrado e o tempo que vai valer.
+    // Diz na hora, logo acima das opções, que o toque foi registrado e o tempo que vai valer.
     function showTap(ms, text) {
-        var box = document.getElementById('qResult');
-        box.hidden = false;
-        box.className = 'quiz-result sent';
-        box.replaceChildren();
+        var hint = document.getElementById('qHint');
+        hint.classList.toggle('tap', !!text);
+        if (!text) return;
         var big = document.createElement('strong');
         big.textContent = '✓ Toque registrado: ' + (ms / 1000).toFixed(2).replace('.', ',') + ' s';
         var line = document.createElement('span');
         line.textContent = text;
-        box.append(big, line);
+        hint.replaceChildren(big, line);
     }
 
     function answerQuiz(i, ev) {
@@ -1725,7 +1726,6 @@
             b.disabled = true;
             b.classList.toggle('picked', k === i);
         });
-        document.getElementById('qHint').textContent = 'Espere a revelação na TV.';
         if (navigator.vibrate) navigator.vibrate(30);
         showTap(ms, 'Enviando para a TV...');
         var still = function () { return quizState.id === q.id && quizState.last && quizState.last.phase === 'playing'; };
@@ -1738,11 +1738,11 @@
             clearTimeout(slow);
             if (quizState.id !== q.id) return;
             quizState.arrived = true;
-            if (still()) showTap(ms, 'Resposta entregue!');
+            if (still()) showTap(ms, 'Resposta entregue! Espere a revelação na TV.');
         }).catch(function () {
             clearTimeout(slow);
             quizState.answered = false;
-            if (quizState.id === q.id) document.getElementById('qResult').hidden = true;
+            if (quizState.id === q.id) { showTap(0, ''); document.getElementById('qHint').textContent = 'Toque de novo na resposta.'; }
             showToast('A resposta não foi enviada', 'error');
             document.querySelectorAll('#qOptions .quiz-btn').forEach(function (b) { b.disabled = false; b.classList.remove('picked'); });
         });

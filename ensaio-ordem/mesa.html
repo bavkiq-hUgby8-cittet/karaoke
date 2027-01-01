@@ -16,7 +16,7 @@ document.getElementById('go').onclick=async()=>{document.getElementById('go').di
   const src=tv.__quizAudio.src;const real=[],cel={};
   // a certa: a TV sabe; aqui todos tocam nas 4 em rodadas diferentes, então pergunta à própria página qual é
   const certa=await (async()=>{for(const s of tv.KARAOKE_MUSICAS){}return null})();
-  await Promise.all(Object.entries(plano).map(async([n,ms])=>{const w=P[n];await wait(Math.max(0,t0+ms-Date.now()));await ate(()=>{const b=w.document.querySelectorAll('#qOptions .quiz-btn');return b.length===4&&!b[0].disabled});const i=window.__i||0;w.document.querySelectorAll('#qOptions .quiz-btn')[i].click();real.push([n,Date.now()-t0]);cel[n]=$(w,'qResult').textContent}));
+  await Promise.all(Object.entries(plano).map(async([n,ms])=>{const w=P[n];await wait(Math.max(0,t0+ms-Date.now()));await ate(()=>{const b=w.document.querySelectorAll('#qOptions .quiz-btn');return b.length===4&&!b[0].disabled});const i=window.__i||0;w.document.querySelectorAll('#qOptions .quiz-btn')[i].click();real.push([n,Date.now()-t0]);cel[n]=$(w,'qHint').textContent}));
   await wait(nome.startsWith('quase')?9000:1500);const id=(await tv.KaraokeTV.ref().child('quiz/id').once('value')).val(),t00=(await tv.KaraokeTV.ref().child('quiz/t0').once('value')).val(),R=(await tv.KaraokeTV.ref().child('quizAnswers/'+id).once('value')).val()||{};
   real.sort((a,b)=>a[1]-b[1]);const calc=Object.values(R).map(a=>[a.name,a.ms,a.at-t00]).sort((a,b)=>a[1]-b[1]);
   log((real.map(x=>x[0]).join()===calc.map(x=>x[0]).join()?'CERTO  ':'ERRADO ')+nome+'\n   toque real: '+real.map(x=>x[0].slice(-1)+' '+x[1]).join(', ')+'\n   contado:    '+calc.map(x=>x[0].slice(-1)+' '+x[1]+' (chegou '+x[2]+')').join(', ')+'\n   celular:    '+Object.values(cel).join(' | '));

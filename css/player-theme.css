@@ -136,7 +136,9 @@ body.quiz-mode #votingCard { display: none !important; }
 .quiz-btn.wrong:not(.picked) { opacity: 0.3; }
 .quiz-result { margin-top: 12px; padding: 12px; border-radius: 14px; text-align: center; display: flex; flex-direction: column; gap: 2px; }
 .quiz-result.ok { background: rgba(45, 245, 176, 0.18); border: 1px solid var(--mint); }
-.quiz-result.sent { background: rgba(34, 228, 255, 0.14); border: 1px solid rgba(34, 228, 255, 0.6); }
+#qHint.tap { padding: 10px 12px; border-radius: 14px; text-align: center; background: rgba(34, 228, 255, 0.16); border: 1px solid rgba(34, 228, 255, 0.7); animation: tapIn 0.25s ease both; }
+#qHint.tap strong { display: block; font-family: var(--display); font-weight: 400; font-size: 1.35em; color: #fff; }
+@keyframes tapIn { from { transform: scale(0.9); opacity: 0.4; } }
 .quiz-result.miss { background: rgba(255, 255, 255, 0.08); }
 .quiz-result strong { font-family: var(--display); font-weight: 400; font-size: 1.4em; }
 .quiz-result span { font-size: 0.9em; opacity: 0.85; }
