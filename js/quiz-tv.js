@@ -32,7 +32,7 @@
     var REVEAL_SECONDS = 9;
     var LOBBY_MAX = 12;
     var BOARD_MAX = 18;
-    var POP_GAP = 450;         // espaço entre dois avisos de "já respondeu"
+    var POP_GAP = 360;         // espaço entre dois avisos de "já respondeu"
 
     var VARIANTS = {
         quiz: { id: 'quiz', name: 'Qual é a Música', icon: '🎵', audio: true, lobby: true, board: true, seconds: 25, question: 'Qual é a música?' },
