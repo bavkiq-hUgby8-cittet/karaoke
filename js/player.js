@@ -28,6 +28,7 @@
     var capWarned = false;
     var quizMode = false;
     var quizNow = null;
+    var relogio = null;        // hora comum da sala (js/relogio.js)
     var boardPhotos = {};
     var quizState = { id: null, answered: false, choice: -1, seenAt: 0, timer: null, last: null };
     var participants = {};
@@ -104,6 +105,7 @@
             if (document.visibilityState === 'visible') {
                 markPresent();
                 if (voting.tick) voting.tick();
+                if (relogio) relogio.medir(3);
             }
         });
         window.addEventListener('pageshow', markPresent);
@@ -175,6 +177,8 @@
     function setupListeners() {
         if (listenersReady) return;
         listenersReady = true;
+        relogio = window.KaraokeRelogio.criar(gameRef.child('relogio').push(), firebase.database.ServerValue.TIMESTAMP, function () { return serverOffset; });
+        relogio.medir(5);
         var onErr = function (err) {
             console.error(err);
             setStatus(false, 'Sem permissão');
@@ -1492,6 +1496,7 @@
             quizState.answered = false;
             quizState.choice = -1;
             quizState.seenAt = Date.now();
+            quizState.arrived = false;
             result.hidden = true;
             sing.hidden = true;
             var amHummer = q.variant === 'hum' && q.hummerId === player.id;
@@ -1536,7 +1541,7 @@
                     t.appendChild(a);
                 }
                 b.append(letter, t);
-                b.addEventListener('click', function () { answerQuiz(i); });
+                b.addEventListener('click', function (e) { answerQuiz(i, e); });
                 opts.appendChild(b);
             });
             if (navigator.vibrate) navigator.vibrate(60);
@@ -1676,7 +1681,7 @@
         var el = document.getElementById('qTimer');
         clearInterval(quizState.timer);
         var tick = function () {
-            var left = Math.max(0, Math.ceil(seconds - (Date.now() - quizState.seenAt) / 1000));
+            var left = Math.max(0, Math.ceil(seconds - roundMs() / 1000));
             el.textContent = left + 's';
             el.classList.toggle('urgent', left <= 5);
             if (left <= 0) clearInterval(quizState.timer);
@@ -1685,20 +1690,59 @@
         quizState.timer = setInterval(tick, 250);
     }
 
-    function answerQuiz(i) {
+    // Tempo desde que a música começou na TV, pela hora comum: igual para todos, mesmo que a pergunta
+    // chegue atrasada neste celular ou que a tela estivesse bloqueada.
+    function roundMs() {
+        var q = quizState.last;
+        if (q && q.t0 && relogio) return Math.max(1, Math.round(relogio.agora() - q.t0));
+        return Date.now() - quizState.seenAt;
+    }
+
+    // Diz na hora que o toque foi registrado e o tempo que vai valer.
+    function showTap(ms, text) {
+        var box = document.getElementById('qResult');
+        box.hidden = false;
+        box.className = 'quiz-result sent';
+        box.replaceChildren();
+        var big = document.createElement('strong');
+        big.textContent = '✓ Toque registrado: ' + (ms / 1000).toFixed(2).replace('.', ',') + ' s';
+        var line = document.createElement('span');
+        line.textContent = text;
+        box.append(big, line);
+    }
+
+    function answerQuiz(i, ev) {
         var q = quizState.last;
         if (!q || q.phase !== 'playing' || quizState.answered || !player.id) return;
+        var ms = roundMs();
+        // Celular ocupado atende o toque depois: desconta essa espera.
+        var late = ev && ev.timeStamp > 0 ? performance.now() - ev.timeStamp : 0;
+        if (late > 0 && late < 5000) ms = Math.max(1, Math.round(ms - late));
+        if (q.t0 && ms > (Number(q.seconds) || 25) * 1000) { showToast('O tempo desta música acabou', 'error'); return; }
         quizState.answered = true;
         quizState.choice = i;
-        var ms = Date.now() - quizState.seenAt;
         document.querySelectorAll('#qOptions .quiz-btn').forEach(function (b, k) {
             b.disabled = true;
             b.classList.toggle('picked', k === i);
         });
-        document.getElementById('qHint').textContent = 'Resposta enviada! Espere a revelação na TV.';
+        document.getElementById('qHint').textContent = 'Espere a revelação na TV.';
         if (navigator.vibrate) navigator.vibrate(30);
-        gameRef.child('quizAnswers/' + q.id + '/' + player.id).set({ choice: i, ms: ms, name: player.name }).catch(function () {
+        showTap(ms, 'Enviando para a TV...');
+        var still = function () { return quizState.id === q.id && quizState.last && quizState.last.phase === 'playing'; };
+        var slow = setTimeout(function () {
+            if (still() && !quizState.arrived) showTap(ms, 'A internet está lenta, mas vale a hora em que você tocou.');
+        }, 1500);
+        var answer = { choice: i, ms: ms, name: player.name, at: firebase.database.ServerValue.TIMESTAMP };
+        if (q.t0) answer.real = true;   // ms contado pela hora comum da sala
+        gameRef.child('quizAnswers/' + q.id + '/' + player.id).set(answer).then(function () {
+            clearTimeout(slow);
+            if (quizState.id !== q.id) return;
+            quizState.arrived = true;
+            if (still()) showTap(ms, 'Resposta entregue!');
+        }).catch(function () {
+            clearTimeout(slow);
             quizState.answered = false;
+            if (quizState.id === q.id) document.getElementById('qResult').hidden = true;
             showToast('A resposta não foi enviada', 'error');
             document.querySelectorAll('#qOptions .quiz-btn').forEach(function (b) { b.disabled = false; b.classList.remove('picked'); });
         });
@@ -1706,6 +1750,7 @@
 
     function showQuizReveal(q) {
         clearInterval(quizState.timer);
+        if (relogio) relogio.medir(2);
         document.getElementById('qTimer').textContent = '';
         document.querySelectorAll('#qOptions .quiz-btn').forEach(function (b, k) {
             b.disabled = true;
@@ -1721,7 +1766,10 @@
         var big = document.createElement('strong');
         big.textContent = quizState.hummer
             ? (mine ? 'Cantarolou bem! +' + mine.pts + ' pontos' : 'Ninguém acertou dessa vez')
-            : (mine ? 'Acertou! +' + mine.pts + ' pontos' : (quizState.answered ? 'Não foi dessa vez' : 'Tempo esgotado'));
+            : (mine ? 'Acertou! +' + mine.pts + ' pontos'
+                : !quizState.answered ? 'Tempo esgotado'
+                : quizState.choice === q.correct && !quizState.arrived ? 'Você acertou, mas a internet não entregou a tempo'
+                : 'Não foi dessa vez');
         var line = document.createElement('span');
         line.textContent = (q.title || '') + ' — ' + (q.artist || '');
         result.append(big, line);
